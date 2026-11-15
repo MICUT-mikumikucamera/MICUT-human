@@ -3,7 +3,9 @@
 사용:
   .venv\\Scripts\\python pose.py photos\\사진.jpg            # 2D 픽셀 + MediaPipe 상대 3D
   .venv\\Scripts\\python pose.py --geo <기하 결과 폴더>       # + 바닥 기준 월드 좌표 (폴더의 image.jpg 사용)
-산출물: out/<이름>/ 아래 pose_info.json, pose_check.jpg, person_mask.png
+산출물: out/<이름>/ 아래
+  people.json(인물 목록), people/pN.json(인물별 상세), people_mask.png(픽셀값 = 인물 번호 + 1), pose_check.jpg
+  pose_info.json, person_mask.png = 추천 인물 1명 (여러 명 지원 전 형식 그대로)
 """
 import argparse, json
 from pathlib import Path
@@ -20,6 +22,9 @@ FACE_MODEL = MODEL.with_name("face_landmarker.task")
 CROP_OUT = 256  # 손·얼굴을 잘라 이 크기로 확대해서 인식. 전신 사진 원본 그대로는 손 0개·얼굴 0개 탐지 (예제 사진 실측)
 HANDS = {"left": (15, 19, 17, 11, 13), "right": (16, 20, 18, 12, 14)}  # 손목, 검지, 새끼, 같은 쪽 어깨, 팔꿈치
 V_MIN_GAP = 1.2  # Victory: 검지·중지 끝 간격이 뿌리 간격의 이 배수 이상 (임시값, 붙인 사례 1장 기준)
+MAX_PEOPLE = 5  # 한 사진에서 찾을 최대 인원
+MIN_HEIGHT_RATIO = 0.15  # 사람 높이 ÷ 사진 높이가 이보다 작으면 따라하기 대상 아님(too_small). 임시값: 0.2 근처인 V1·doubleV1·V3도 손은 찾음
+ARM_JOINTS = [11, 12, 13, 14, 15, 16]  # 어깨·팔꿈치·손목. 절반 넘게 안 보이면 따라하기 대상 아님(low_visibility)
 EXPR_MIN = 0.3  # 표정 점수 최고값이 이보다 낮으면 neutral (임시값, 실제 사진으로 조정 필요)
 
 NAMES = ["nose", "left_eye_inner", "left_eye", "left_eye_outer", "right_eye_inner", "right_eye",
@@ -92,14 +97,13 @@ def detect(img):
     import mediapipe as mp
     v = mp.tasks.vision
     opts = v.PoseLandmarkerOptions(base_options=mp.tasks.BaseOptions(model_asset_path=str(MODEL)),
-                                   running_mode=v.RunningMode.IMAGE, num_poses=1,
+                                   running_mode=v.RunningMode.IMAGE, num_poses=MAX_PEOPLE,
                                    output_segmentation_masks=True)
     with v.PoseLandmarker.create_from_options(opts) as lm:
         r = lm.detect(mp.Image(image_format=mp.ImageFormat.SRGB, data=np.asarray(img)))
-        if not r.pose_landmarks:
-            return None
         # 마스크는 landmarker 메모리를 가리킴 → 닫히기 전에 복사 (안 하면 segfault)
-        return r.pose_landmarks[0], r.pose_world_landmarks[0], r.segmentation_masks[0].numpy_view().squeeze().copy()
+        return [(l, wl, m.numpy_view().squeeze().copy())
+                for l, wl, m in zip(r.pose_landmarks, r.pose_world_landmarks, r.segmentation_masks or [])]
 
 
 TIP, PIP, MCP = [8, 12, 16, 20], [6, 10, 14, 18], [5, 9, 13, 17]  # 손 랜드마크: 검지·중지·약지·새끼
@@ -221,6 +225,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("image", nargs="?")
     ap.add_argument("--geo", help="micut-depth 결과 폴더 (image.jpg, spatial_info.json, depth.npy)")
+    ap.add_argument("--job-id", help="BE 작업 ID (people.json에 그대로 기록)")
     args = ap.parse_args()
     if not args.image and not args.geo:
         ap.error("사진 경로 또는 --geo 폴더 필요")
@@ -251,68 +256,123 @@ def main():
 
     result = {"image": image_info,
               "camera": {k: (round(v, 3) if isinstance(v, float) else v) for k, v in K.items()}}
-    det = detect(img)
-    if det is None:
+    dump = lambda name, obj: (out_dir / name).write_text(json.dumps(obj, ensure_ascii=False, indent=2), encoding="utf-8")
+    ow, oh = image_info.get("original_size", [w, h])
+    listing = {"schema_version": "micut.people/0.1", "job_id": args.job_id, "image": {"width": ow, "height": oh},
+               "status": "ok", "people": [], "recommended_person_id": None,
+               "policy": {"min_height_ratio": MIN_HEIGHT_RATIO, "min_joint_visibility": FEET_MIN_VIS}}
+    try:
+        dets = detect(img)
+    except Exception:
+        dump("people.json", {**listing, "status": "detection_failed"})
+        raise
+    if not dets:
         result.update(user=None, error="no_person")
-        (out_dir / "pose_info.json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+        dump("pose_info.json", result)
+        dump("people.json", {**listing, "status": "no_person"})
         raise SystemExit("사람 탐지 안 됨 → pose_info.json에 error 기록")
-    lms, wlms, mask = det
 
-    uv = np.array([[p.x * w, p.y * h] for p in lms])  # 정규화 좌표 → 픽셀 (micut-depth와 같은 연속 좌표)
-    vis = np.array([p.visibility for p in lms])
-    mp_world = np.array([[p.x, p.y, p.z] for p in wlms])
-    rows = np.where((mask > 0.5).any(1))[0]
-    sole_y = uv[SOLES, 1].max()
+    people = []
+    for lms, wlms, mask in dets:
+        uv = np.array([[p.x * w, p.y * h] for p in lms])  # 정규화 좌표 → 픽셀 (micut-depth와 같은 연속 좌표)
+        vis = np.array([p.visibility for p in lms])
+        mp_world = np.array([[p.x, p.y, p.z] for p in wlms])
+        rows = np.where((mask > 0.5).any(1))[0]
+        cols = np.where((mask > 0.5).any(0))[0]
+        sole_y = uv[SOLES, 1].max()
 
-    user = {
-        "joints": [{"id": i, "name": NAMES[i], "px": uv[i].round(1).tolist(),
-                    "visibility": round(float(vis[i]), 3), "presence": round(float(lms[i].presence), 3),
-                    "mp_world": mp_world[i].round(4).tolist()} for i in range(33)],
-        "joints_note": {"px": f"{w}x{h} 이미지 픽셀 (u 오른쪽, v 아래)",
-                        "mp_world": "MediaPipe pose_world_landmarks 원본: m, 원점 = 양 엉덩이 중앙, "
-                                    "x 오른쪽, y 아래, z 카메라에서 멀어짐 (Kalidokit 입력 그대로)",
-                        "left/right": "사람 본인 기준 (정면 사진에서 left_*는 화면 오른쪽)"},
-        "feet": {"left_heel_px": uv[29].round(1).tolist(), "right_heel_px": uv[30].round(1).tolist(),
-                 "left_toe_px": uv[31].round(1).tolist(), "right_toe_px": uv[32].round(1).tolist(),
-                 "min_visibility": round(float(vis[FEET].min()), 3),
-                 "feet_ok": bool(vis[FEET].min() >= FEET_MIN_VIS)},
-        # 발이 잘린 사진은 발 관절이 화면 밖 추정값 → 키 계산 안 함
-        "body_height_px": round(float(sole_y - rows[0]), 1) if len(rows) and vis[FEET].min() >= FEET_MIN_VIS else None,
-        "body_height_note": "인물 마스크 맨 윗줄 ~ 가장 낮은 뒤꿈치/발끝 관절 (정수리 관절 없음)",
-        "mask_png": "person_mask.png (255 = 사람)",
-        "world": to_world(mp_world, uv, K, plane, depth) if plane else None,
-    }
-    user["hands"], user["face"] = hands_and_face(full, s, uv, vis)
-    user["hands_face_note"] = ("hands: 사람 본인 기준 좌/우. gesture = 손가락 랜드마크 규칙(Victory, Open_Palm, Closed_Fist) "
-                               "또는 null, mp_gesture = MediaPipe 기본 분류기 결과(참고용, 불안정), fingers = 손가락별 펴짐, "
-                               "raised = 손목이 어깨보다 위, two_hand_heart = 양손 하트. "
-                               "face.preset은 VRM 1.0 표정 이름(happy/surprised/angry/sad/neutral). 규칙·임계값은 임시")
-    result["user"] = user
+        user = {
+            "joints": [{"id": i, "name": NAMES[i], "px": uv[i].round(1).tolist(),
+                        "visibility": round(float(vis[i]), 3), "presence": round(float(lms[i].presence), 3),
+                        "mp_world": mp_world[i].round(4).tolist()} for i in range(33)],
+            "joints_note": {"px": f"{w}x{h} 이미지 픽셀 (u 오른쪽, v 아래)",
+                            "mp_world": "MediaPipe pose_world_landmarks 원본: m, 원점 = 양 엉덩이 중앙, "
+                                        "x 오른쪽, y 아래, z 카메라에서 멀어짐 (Kalidokit 입력 그대로)",
+                            "left/right": "사람 본인 기준 (정면 사진에서 left_*는 화면 오른쪽)"},
+            "feet": {"left_heel_px": uv[29].round(1).tolist(), "right_heel_px": uv[30].round(1).tolist(),
+                     "left_toe_px": uv[31].round(1).tolist(), "right_toe_px": uv[32].round(1).tolist(),
+                     "min_visibility": round(float(vis[FEET].min()), 3),
+                     "feet_ok": bool(vis[FEET].min() >= FEET_MIN_VIS)},
+            # 발이 잘린 사진은 발 관절이 화면 밖 추정값 → 키 계산 안 함
+            "body_height_px": round(float(sole_y - rows[0]), 1) if len(rows) and vis[FEET].min() >= FEET_MIN_VIS else None,
+            "body_height_note": "인물 마스크 맨 윗줄 ~ 가장 낮은 뒤꿈치/발끝 관절 (정수리 관절 없음)",
+            "mask_png": "person_mask.png (255 = 사람)",
+            "world": to_world(mp_world, uv, K, plane, depth) if plane else None,
+        }
+        user["hands"], user["face"] = hands_and_face(full, s, uv, vis)
+        user["hands_face_note"] = ("hands: 사람 본인 기준 좌/우. gesture = 손가락 랜드마크 규칙(Victory, Open_Palm, Closed_Fist) "
+                                   "또는 null, mp_gesture = MediaPipe 기본 분류기 결과(참고용, 불안정), fingers = 손가락별 펴짐, "
+                                   "raised = 손목이 어깨보다 위, two_hand_heart = 양손 하트. "
+                                   "face.preset은 VRM 1.0 표정 이름(happy/surprised/angry/sad/neutral). 규칙·임계값은 임시")
+        # 화면에서 차지하는 범위: 마스크(없으면 화면 안 관절)
+        box = ([cols[0], rows[0], cols[-1] + 1, rows[-1] + 1] if len(rows) else
+               np.r_[uv.min(0).clip(0, [w, h]), uv.max(0).clip(0, [w, h])].tolist())
+        people.append({"user": user, "uv": uv, "vis": vis, "mask": mask, "box": [float(b) for b in box]})
+    people.sort(key=lambda p: p["box"][1] - p["box"][3])  # 화면에서 큰 사람부터 p0, p1, ...
 
+    (out_dir / "people").mkdir(exist_ok=True)
+    for old in (out_dir / "people").glob("p*.json"):
+        old.unlink()
+    for i, p in enumerate(people):
+        x0, y0, x1, y1 = p["box"]
+        ratio = (y1 - y0) / h
+        reason = ("too_small" if ratio < MIN_HEIGHT_RATIO else
+                  "low_visibility" if (p["vis"][ARM_JOINTS] >= FEET_MIN_VIS).sum() * 2 < len(ARM_JOINTS) else None)
+        hd = p["user"]["hands"]
+        p["entry"] = {"person_id": f"p{i}",
+                      "bbox_norm": [round(x0 / w, 4), round(y0 / h, 4), round(x1 / w, 4), round(y1 / h, 4)],
+                      "height_ratio": round(ratio, 3), "confidence": round(float(p["vis"].mean()), 3),
+                      "eligible": reason is None, "reason": reason,
+                      "gesture_preview": {"left": hd["left"]["gesture"], "right": hd["right"]["gesture"],
+                                          "two_hand_heart": hd["two_hand_heart"]}
+                                         if hd["left"]["detected"] or hd["right"]["detected"] else None,
+                      "pose_ref": f"people/p{i}.json"}
+        dump(p["entry"]["pose_ref"], {"person_id": f"p{i}", "mask_value": i + 1, **p["user"]})
+    ok = [p for p in people if p["entry"]["eligible"]]
+    # 추천 = 따라하기 가능한 사람 중 가장 큰 사람, 같으면 사진 가로 중앙에 가까운 쪽
+    main_p = min(ok, key=lambda p: (-p["entry"]["height_ratio"], abs((p["box"][0] + p["box"][2]) / 2 / w - 0.5))) if ok else people[0]
+    listing.update(people=[p["entry"] for p in people], recommended_person_id=main_p["entry"]["person_id"] if ok else None)
+    dump("people.json", listing)
+
+    # 여러 명 지원 전 형식: 추천 인물(없으면 가장 큰 사람) 1명
+    user, mask = main_p["user"], main_p["mask"]
+    result.update(person_id=main_p["entry"]["person_id"], user=user)
+    dump("pose_info.json", result)
     Image.fromarray(((mask > 0.5) * 255).astype(np.uint8)).save(out_dir / "person_mask.png")
+    stack = np.stack([p["mask"] for p in people])           # 겹치는 픽셀은 마스크 값이 큰 사람
+    Image.fromarray(((stack.argmax(0) + 1) * (stack.max(0) > 0.5)).astype(np.uint8)).save(out_dir / "people_mask.png")
+
     over = np.asarray(img).astype(np.float32)
-    over[mask > 0.5] = over[mask > 0.5] * 0.6 + np.array([255, 60, 160]) * 0.4
+    for p in people:
+        tint = np.array([255, 60, 160]) if p is main_p else np.array([90, 140, 255])  # 분홍 = 추천 인물, 파랑 = 나머지
+        over[p["mask"] > 0.5] = over[p["mask"] > 0.5] * 0.6 + tint * 0.4
     chk = Image.fromarray(over.astype(np.uint8))
     dr = ImageDraw.Draw(chk)
-    for a, b in BONES:
-        dr.line([tuple(uv[a]), tuple(uv[b])], fill=(0, 255, 255), width=3)
-    for i, (u, v) in enumerate(uv):
-        c = (60, 255, 60) if vis[i] >= FEET_MIN_VIS else (255, 60, 60)  # 초록 = 보임, 빨강 = 낮은 신뢰도
-        dr.ellipse([u - 4, v - 4, u + 4, v + 4], fill=c)
-    # 손·얼굴 인식에 쓴 영역 (노랑 = 찾음, 회색 = 못 찾음) + 결과 라벨
-    for label, part in [(f"L:{user['hands']['left']['gesture']}", user["hands"]["left"]),
-                        (f"R:{user['hands']['right']['gesture']}", user["hands"]["right"]),
-                        (f"face:{user['face']['preset']}", user["face"])]:
-        if part["crop_px"]:
-            c = (255, 220, 0) if part["detected"] else (160, 160, 160)
-            dr.rectangle(part["crop_px"], outline=c, width=2)
-            dr.text((max(part["crop_px"][0], 0) + 3, max(part["crop_px"][1], 0) + 3), label, fill=c)
+    for p in people:
+        uv, vis, u, e = p["uv"], p["vis"], p["user"], p["entry"]
+        for a, b in BONES:
+            dr.line([tuple(uv[a]), tuple(uv[b])], fill=(0, 255, 255), width=3)
+        for i, (x, y) in enumerate(uv):
+            c = (60, 255, 60) if vis[i] >= FEET_MIN_VIS else (255, 60, 60)  # 초록 = 보임, 빨강 = 낮은 신뢰도
+            dr.ellipse([x - 4, y - 4, x + 4, y + 4], fill=c)
+        # 손·얼굴 인식에 쓴 영역 (노랑 = 찾음, 회색 = 못 찾음) + 결과 라벨
+        for label, part in [(f"L:{u['hands']['left']['gesture']}", u["hands"]["left"]),
+                            (f"R:{u['hands']['right']['gesture']}", u["hands"]["right"]),
+                            (f"face:{u['face']['preset']}", u["face"])]:
+            if part["crop_px"]:
+                c = (255, 220, 0) if part["detected"] else (160, 160, 160)
+                dr.rectangle(part["crop_px"], outline=c, width=2)
+                dr.text((max(part["crop_px"][0], 0) + 3, max(part["crop_px"][1], 0) + 3), label, fill=c)
+        if len(people) > 1:
+            dr.rectangle(p["box"], outline=(255, 255, 255), width=1)
+            dr.text((p["box"][0] + 3, p["box"][3] - 14), e["person_id"] + ("" if e["eligible"] else f" ({e['reason']})"), fill=(255, 255, 255))
+        hf = u["hands"]
+        print(f"{e['person_id']}{'*' if p is main_p and ok else ' '} 크기={e['height_ratio']:.2f} {e['reason'] or '대상'}  "
+              f"feet_ok={u['feet']['feet_ok']}  body_height_px={u['body_height_px']}  "
+              f"hands L={hf['left']['gesture']}({hf['left']['detected']}) R={hf['right']['gesture']}({hf['right']['detected']})  "
+              f"heart={hf['two_hand_heart']}  face={u['face']['preset']}")
     chk.save(out_dir / "pose_check.jpg", quality=90)
-    (out_dir / "pose_info.json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
-    hf = user["hands"]
-    print(f"저장: {out_dir}  feet_ok={user['feet']['feet_ok']}  body_height_px={user['body_height_px']}  "
-          f"hands L={hf['left']['gesture']}({hf['left']['detected']}) R={hf['right']['gesture']}({hf['right']['detected']})  "
-          f"heart={hf['two_hand_heart']}  face={user['face']['preset']}")
+    print(f"저장: {out_dir}  사람 {len(people)}명 (* = 추천 인물)")
 
 
 if __name__ == "__main__":
