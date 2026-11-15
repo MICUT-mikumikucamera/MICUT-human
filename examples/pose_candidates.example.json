@@ -1,0 +1,211 @@
+{
+  "schema_version": "micut.pose_candidates/0.2",
+  "job_id": "j_20261119_a1b2c3d4e5f6",
+  "preset_library_version": "0.6.0",
+  "model": "appearance-miku-vrm1",
+  "person": {
+    "person_id": "p0",
+    "mode": "human"
+  },
+  "candidates": [
+    {
+      "candidate_id": "c0",
+      "source": "human",
+      "combo": {
+        "schema": "micut-pose-combo/0.6",
+        "base": {
+          "id": "B01",
+          "params": {}
+        },
+        "arms": {
+          "left": {
+            "id": "A03",
+            "params": {
+              "up": 0.02,
+              "side": -0.01,
+              "fwd": 0.0
+            }
+          },
+          "right": {
+            "id": "A01",
+            "params": {}
+          }
+        },
+        "wrists": {
+          "left": {
+            "id": "W01",
+            "params": {
+              "faceCamera": 1
+            }
+          }
+        },
+        "fingers": {
+          "left": {
+            "id": "H05",
+            "params": {}
+          },
+          "right": {
+            "id": "H01",
+            "params": {}
+          }
+        },
+        "gaze": {
+          "target": "camera"
+        },
+        "expression": {
+          "id": "E11"
+        },
+        "meta": {
+          "id": "c0",
+          "name": "따라하기: 왼손 브이"
+        }
+      },
+      "requires": {
+        "environment": [
+          "floor"
+        ]
+      },
+      "mirror": false,
+      "observed": {
+        "left_arm": "copied",
+        "right_arm": "default_low_visibility"
+      },
+      "fidelity": {
+        "left_arm_residual_m": 0.03
+      },
+      "preserve": [
+        {
+          "side": "left",
+          "part": "fingers",
+          "gesture": "peace"
+        }
+      ],
+      "collection_hint": "COL_V",
+      "score": 0.9,
+      "reason": "관측 왼손 브이·활짝 웃음, 바닥 서기"
+    },
+    {
+      "candidate_id": "c1",
+      "source": "human",
+      "combo": {
+        "schema": "micut-pose-combo/0.6",
+        "base": {
+          "id": "B05",
+          "params": {}
+        },
+        "arms": {
+          "left": {
+            "id": "A03",
+            "params": {
+              "up": 0.02,
+              "side": -0.01,
+              "fwd": 0.0
+            }
+          },
+          "right": {
+            "id": "A01",
+            "params": {}
+          }
+        },
+        "wrists": {
+          "left": {
+            "id": "W01",
+            "params": {
+              "faceCamera": 1
+            }
+          }
+        },
+        "fingers": {
+          "left": {
+            "id": "H05",
+            "params": {}
+          },
+          "right": {
+            "id": "H01",
+            "params": {}
+          }
+        },
+        "gaze": {
+          "target": "camera"
+        },
+        "expression": {
+          "id": "E11"
+        },
+        "meta": {
+          "id": "c1",
+          "name": "따라하기: 왼손 브이 + 의자 앉기"
+        }
+      },
+      "requires": {
+        "environment": [
+          "floor",
+          "seat"
+        ],
+        "seat_height_m": [
+          0.38,
+          0.52
+        ]
+      },
+      "mirror": false,
+      "observed": {
+        "left_arm": "copied",
+        "right_arm": "default_low_visibility"
+      },
+      "fidelity": {
+        "left_arm_residual_m": 0.03
+      },
+      "preserve": [
+        {
+          "side": "left",
+          "part": "fingers",
+          "gesture": "peace"
+        }
+      ],
+      "collection_hint": "COL_V",
+      "score": 0.8,
+      "reason": "좌석 후보 높이가 B05 범위 안, 상체는 관측 유지"
+    },
+    {
+      "candidate_id": "c2",
+      "source": "preset",
+      "combo_ref": "COL_HEART",
+      "combo": {
+        "schema": "micut-pose-combo/0.6",
+        "base": {
+          "id": "B01",
+          "params": {}
+        },
+        "coop": {
+          "id": "C01",
+          "params": {}
+        },
+        "gaze": {
+          "target": "camera"
+        },
+        "expression": {
+          "id": "E01"
+        },
+        "meta": {
+          "id": "COL_HEART",
+          "name": "완전 하트"
+        }
+      },
+      "requires": {
+        "environment": [
+          "floor"
+        ]
+      },
+      "preserve": [
+        {
+          "side": "both",
+          "part": "coop",
+          "gesture": "heart"
+        }
+      ],
+      "collection_hint": "COL_HEART",
+      "score": 0.5,
+      "reason": "저장 조합(단독샷 후보)"
+    }
+  ],
+  "failure": null
+}
