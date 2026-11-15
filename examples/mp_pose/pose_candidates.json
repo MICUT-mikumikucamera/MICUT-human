@@ -1,0 +1,305 @@
+{
+  "schema_version": "micut.pose_candidates/0.2",
+  "job_id": null,
+  "preset_library_version": "0.6.0",
+  "model": "appearance-miku-vrm1",
+  "person": {
+    "person_id": "p0",
+    "mode": "human"
+  },
+  "scene": {
+    "source": "assumed_floor",
+    "tags": []
+  },
+  "candidates": [
+    {
+      "candidate_id": "c0",
+      "source": "human",
+      "combo": {
+        "schema": "micut-pose-combo/0.6",
+        "base": {
+          "id": "B01",
+          "params": {}
+        },
+        "arms": {
+          "left": {
+            "id": "A11",
+            "params": {
+              "up": 0.099,
+              "side": -0.007,
+              "fwd": -0.15,
+              "reach": 0.01
+            }
+          },
+          "right": {
+            "id": "A11",
+            "params": {
+              "up": 0.031,
+              "side": -0.055,
+              "fwd": 0.137,
+              "reach": -0.01
+            }
+          }
+        },
+        "fingers": {
+          "left": {
+            "id": "H02",
+            "params": {}
+          },
+          "right": {
+            "id": "H01",
+            "params": {}
+          }
+        },
+        "gaze": {
+          "target": "camera"
+        },
+        "expression": {
+          "id": "E00"
+        },
+        "meta": {
+          "id": "c0",
+          "name": "따라하기: 왼손 Open_Palm"
+        }
+      },
+      "requires": {
+        "environment": [
+          "floor"
+        ]
+      },
+      "mirror": false,
+      "observed": {
+        "left_arm": "copied",
+        "right_arm": "copied"
+      },
+      "fidelity": {
+        "left_arm_residual_m": 0.027,
+        "right_arm_residual_m": 0.0
+      },
+      "preserve": [],
+      "collection_hint": "COL_WAVE",
+      "score": 0.87,
+      "reason": "사람 관측 상체 + 편안한 양발 서기"
+    },
+    {
+      "candidate_id": "c1",
+      "source": "preset",
+      "combo_ref": "COL_WAVE",
+      "combo": {
+        "schema": "micut-pose-combo/0.6",
+        "base": {
+          "id": "B01",
+          "params": {}
+        },
+        "gaze": {
+          "target": "camera"
+        },
+        "expression": {
+          "id": "E01"
+        },
+        "meta": {
+          "id": "COL_WAVE",
+          "name": "손 인사",
+          "status": "시각 검토용",
+          "notes": "기존 컬렉션 12종 · v0.6 파츠 조합"
+        },
+        "arms": {
+          "right": {
+            "id": "A03",
+            "params": {
+              "up": 0.03,
+              "side": 0.04
+            }
+          }
+        },
+        "wrists": {
+          "right": {
+            "id": "W01",
+            "params": {
+              "faceCamera": 1
+            }
+          }
+        },
+        "fingers": {
+          "right": {
+            "id": "H03",
+            "params": {}
+          }
+        }
+      },
+      "requires": {
+        "environment": [
+          "floor"
+        ]
+      },
+      "preserve": [],
+      "collection_hint": "COL_WAVE",
+      "score": 0.6,
+      "reason": "관측한 손동작과 어울리는 저장 조합"
+    },
+    {
+      "candidate_id": "c2",
+      "source": "preset",
+      "combo_ref": "COL_V",
+      "combo": {
+        "schema": "micut-pose-combo/0.6",
+        "base": {
+          "id": "B01",
+          "params": {}
+        },
+        "gaze": {
+          "target": "camera"
+        },
+        "expression": {
+          "id": "E01"
+        },
+        "meta": {
+          "id": "COL_V",
+          "name": "브이",
+          "status": "시각 검토용",
+          "notes": "기존 컬렉션 12종 · v0.6 파츠 조합"
+        },
+        "arms": {
+          "right": {
+            "id": "A03",
+            "params": {}
+          }
+        },
+        "wrists": {
+          "right": {
+            "id": "W01",
+            "params": {
+              "faceCamera": 1
+            }
+          }
+        },
+        "fingers": {
+          "right": {
+            "id": "H05",
+            "params": {}
+          }
+        }
+      },
+      "requires": {
+        "environment": [
+          "floor"
+        ]
+      },
+      "preserve": [],
+      "collection_hint": "COL_V",
+      "score": 0.4,
+      "reason": "저장 조합(기본 목록)"
+    },
+    {
+      "candidate_id": "c3",
+      "source": "preset",
+      "combo_ref": "COL_HEART",
+      "combo": {
+        "schema": "micut-pose-combo/0.6",
+        "base": {
+          "id": "B01",
+          "params": {}
+        },
+        "gaze": {
+          "target": "camera"
+        },
+        "expression": {
+          "id": "E01"
+        },
+        "meta": {
+          "id": "COL_HEART",
+          "name": "완전 하트",
+          "status": "시각 검토용",
+          "notes": "기존 컬렉션 12종 · v0.6 파츠 조합"
+        },
+        "coop": {
+          "id": "C01",
+          "params": {}
+        }
+      },
+      "requires": {
+        "environment": [
+          "floor"
+        ]
+      },
+      "preserve": [
+        {
+          "side": "both",
+          "part": "coop",
+          "gesture": "완전 하트"
+        }
+      ],
+      "collection_hint": "COL_HEART",
+      "score": 0.4,
+      "reason": "저장 조합(기본 목록)"
+    },
+    {
+      "candidate_id": "c4",
+      "source": "preset",
+      "combo_ref": "COL_MIKU",
+      "combo": {
+        "schema": "micut-pose-combo/0.6",
+        "base": {
+          "id": "B01",
+          "params": {}
+        },
+        "gaze": {
+          "target": "camera"
+        },
+        "expression": {
+          "id": "E01"
+        },
+        "meta": {
+          "id": "COL_MIKU",
+          "name": "미쿠 양팔",
+          "status": "시각 검토용",
+          "notes": "기존 컬렉션 12종 · v0.6 파츠 조합"
+        },
+        "arms": {
+          "left": {
+            "id": "A11",
+            "params": {
+              "up": 0.15
+            }
+          },
+          "right": {
+            "id": "A11",
+            "params": {
+              "up": 0.15
+            }
+          }
+        },
+        "wrists": {
+          "left": {
+            "id": "W01",
+            "params": {}
+          },
+          "right": {
+            "id": "W01",
+            "params": {}
+          }
+        },
+        "fingers": {
+          "left": {
+            "id": "H03",
+            "params": {}
+          },
+          "right": {
+            "id": "H03",
+            "params": {}
+          }
+        }
+      },
+      "requires": {
+        "environment": [
+          "floor"
+        ]
+      },
+      "preserve": [],
+      "collection_hint": "COL_MIKU",
+      "score": 0.4,
+      "reason": "저장 조합(기본 목록)"
+    }
+  ],
+  "failure": null
+}

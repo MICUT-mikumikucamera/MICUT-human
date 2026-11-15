@@ -17,6 +17,7 @@
     "focal_35mm": 24.0,
     "assumed": true
   },
+  "person_id": "p0",
   "user": {
     "joints": [
       {

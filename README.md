@@ -1,7 +1,11 @@
-# MICUT-human — 사람인식
+# MICUT-human — 사람 인식·포즈 후보
 
-사진 한 장에서 사람의 **관절 33개 위치, 발 위치·화면상 키, 손동작, 표정**을 뽑아 JSON으로 저장합니다.
-석훈님 기하 결과(`micut-depth`)가 있으면 **바닥 기준 사용자 위치**도 같이 계산합니다.
+사진 한 장에서 두 가지를 만듭니다.
+
+1. **사람 인식** (`pose.py`): 사진 속 사람 전원의 관절 33개, 발 위치·화면상 키, 손동작, 표정, 인물 목록. 석훈님 기하 결과(`micut-depth`)가 있으면 바닥 기준 사용자 위치도 계산합니다.
+2. **미쿠 포즈 후보** (`candidates.py`): 사람 관측과 장면에 맞는 미쿠 포즈 후보 최대 5개. 임성진님 프리셋 라이브러리 v0.6.0의 조합 형식(`micut-pose-combo/0.6`)으로 내보냅니다. 위치는 넣지 않습니다(배치 담당).
+
+팀에 보내는 JSON 형식 설명은 [docs/pose_json.md](docs/pose_json.md), 남은 일은 [docs/todo.md](docs/todo.md)에 있습니다.
 
 - 좌표 규칙은 `micut-depth/pipeline.py`와 같습니다. 같은 사진이면 관절 픽셀이 `depth.npy`와 그대로 겹칩니다.
   - EXIF 회전 적용 → 긴 변 1024px로 축소
@@ -29,28 +33,43 @@ curl -L -o models/face_landmarker.task https://storage.googleapis.com/mediapipe-
 ## 실행
 
 ```
-.venv\Scripts\python pose.py 사진.jpg                   # 관절·손·표정
-.venv\Scripts\python pose.py --geo <기하 결과 폴더>      # + 바닥 기준 위치 (폴더의 image.jpg, spatial_info.json, depth.npy 사용)
+.venv\Scripts\python pose.py 사진.jpg                        # 1) 사람 인식
+.venv\Scripts\python pose.py --geo <기하 결과 폴더>           #    + 바닥 기준 위치 (폴더의 image.jpg, spatial_info.json, depth.npy 사용)
+.venv\Scripts\python candidates.py out\사진                  # 2) 포즈 후보 (장면 정보가 없으면 바닥 서기 가정)
+.venv\Scripts\python candidates.py out\사진 --geo <기하 결과 폴더>   # 좌석 높이에 맞는 앉기 후보 추가
 ```
+
+`candidates.py` 옵션
+
+| 옵션 | 뜻 |
+| --- | --- |
+| `--person p1` | 참고 인물 지정. 기본은 `people.json`의 추천 인물 |
+| `--solo` | 사람을 따라 하지 않고 저장 조합만 |
+| `--mirror` | 거울처럼 좌우 반전(사람 오른팔 → 미쿠 왼팔). 기본은 같은 쪽 |
+| `--tags sea,night` | 장면 태그 수동 지정. 태그에 맞는 노래 포즈 후보가 추가됨(자동 태그는 아직 없음) |
+| `--job-id` | BE 작업 ID를 결과에 기록(`pose.py`도 같은 옵션) |
 
 결과는 `out/<사진이름>/`에 생깁니다.
 
 | 파일 | 내용 |
 | --- | --- |
-| `pose_info.json` | 전체 결과 |
-| `pose_check.jpg` | 확인용: 관절 점(초록 = 보임, 빨강 = 신뢰도 낮음), 손·얼굴 인식 영역과 결과 |
-| `person_mask.png` | 사람 영역 (255 = 사람) |
+| `people.json` | 인물 목록: 사람마다 화면 범위, 크기, 따라하기 가능 여부, 추천 인물 |
+| `people/p0.json` … | 인물별 상세(아래 `user` 블록과 같은 형식) |
+| `people_mask.png` | 픽셀값 = 인물 번호 + 1 (p0 = 1), 0 = 사람 아님 |
+| `pose_info.json`, `person_mask.png` | 추천 인물 1명의 결과(여러 명 지원 전 형식 그대로) |
+| `pose_candidates.json` | 미쿠 포즈 후보 |
+| `pose_check.jpg` | 확인용: 관절 점(초록 = 보임, 빨강 = 신뢰도 낮음), 손·얼굴 인식 영역과 결과. 분홍 = 추천 인물, 파랑 = 나머지 |
 
-사람이 없으면 `"user": null, "error": "no_person"`을 기록하고 종료 코드 1로 끝납니다.
+종료 코드: 사람이 없으면 `pose.py`가 1(`people.json`의 `status: "no_person"`, `pose_info.json`의 `error: "no_person"`). 후보가 하나도 없으면 `candidates.py`가 1(`failure.code: "NO_SUPPORT"`).
 
 ### 예시
 
-예시 폴더마다 `pose_info.json`과 확인용 이미지 `pose_check.jpg`가 들어 있습니다.
-
 | 폴더 | 사진 | 보여주는 것 |
 | --- | --- | --- |
-| `examples/mp_pose/` | MediaPipe 공식 예제 (전신 요가 자세) | 관절 33개, 발 위치, `feet_ok`, `body_height_px`, 사람 마스크. 얼굴이 옆모습이라 표정은 미탐지 |
-| `examples/unsplash_v/` | [Unsplash 사진](https://unsplash.com/photos/oTweoxMKdkA) (Brooke Cagle, Unsplash License) | 손동작 `Victory`, 표정 `happy`(선글라스를 써도 탐지). 반대손 V는 화면 끝에 잘려 신뢰도가 낮아 건너뜀, 발은 화면 밖 |
+| `examples/mp_pose/` | MediaPipe 공식 예제 (전신 요가 자세) | 관절 33개, 발 위치, `feet_ok`, `body_height_px`. 양팔 벌린 자세 → 팔 프리셋 A11(옆으로 벌리기) |
+| `examples/unsplash_v/` | [Unsplash 사진](https://unsplash.com/photos/oTweoxMKdkA) (Brooke Cagle, Unsplash License) | 손동작 `Victory`, 표정 `happy` → 팔 A03(얼굴 옆) + 손가락 H05(브이) + 표정 E11. 반대손 V는 화면 끝에 잘려 건너뜀 |
+| `examples/people.example.json` | (설명용 값) | 두 명 중 한 명이 작아서 대상에서 빠지는 경우 |
+| `examples/pose_candidates.example.json` | unsplash_v 관측 + 가상의 좌석 1개 | 서기·앉기 따라하기 후보와 저장 조합 후보 |
 
 ![전신 예시](examples/mp_pose/pose_check.jpg)
 ![손동작·표정 예시](examples/unsplash_v/pose_check.jpg)
@@ -61,15 +80,33 @@ curl -L -o models/face_landmarker.task https://storage.googleapis.com/mediapipe-
 mkdir photos
 curl -L -o photos/mp_pose.jpg https://storage.googleapis.com/mediapipe-assets/pose.jpg
 curl -L -o photos/pub_oTweoxMKdkA.jpg "https://unsplash.com/photos/oTweoxMKdkA/download?force=true"
-.venv\Scripts\python pose.py photos/mp_pose.jpg
 .venv\Scripts\python pose.py photos/pub_oTweoxMKdkA.jpg
+.venv\Scripts\python candidates.py out/pub_oTweoxMKdkA
 ```
 
-## pose_info.json
+## 포즈 후보가 만들어지는 방식
+
+후보는 출처별 함수가 각자 만들고(`candidates.py`의 `GENERATORS`), 점수순으로 최대 5개를 남깁니다.
+
+| 출처(`source`) | 내용 | 상태 |
+| --- | --- | --- |
+| `human` | 사람의 팔·손동작·표정을 미쿠 프리셋으로 옮김. 하체는 장면으로 정함(바닥 → 서기 B01, 좌석 높이 0.38~0.52m → 앉기 B05, 0.62~0.82m → 높은 좌석 B07) | 구현 |
+| `preset` | 저장 조합(브이, 손 인사, 하트 등). 관측한 손동작과 어울리는 조합을 먼저 | 구현 |
+| `song` | 장면 태그와 맞는 노래 상징 포즈(`song_poses.json`) | 태그 수동 입력으로만 동작 |
+| `scene` | 배경·상황에 맞는 포즈(사람과 다른 포즈 포함) | 빈 틀 |
+
+사람 팔 → 팔 프리셋 변환
+
+- 손목 위치를 미쿠 몸 기준 [바깥, 위, 앞]으로 바꾼 뒤, 기본 손 위치가 가장 가까운 팔 프리셋(A01~A13)을 고르고 남는 차이를 `up`·`side`·`fwd`·`reach`로 채웁니다. 허용 범위를 넘는 만큼은 `fidelity.*_arm_residual_m`에 남습니다.
+- 크기 변환: 미쿠 팔 길이 0.398m(저장 조합의 "팔 길이 초과" 기록에서 역산) ÷ 사람 팔 길이.
+- 팔 관절이 가려지면(visibility 0.5 미만) 그 팔은 A01(편하게 내리기)로 둡니다.
+- 미쿠 뼈 위치를 모르는 상태라 머리·가슴 기준점은 근사입니다. **어떤 프리셋이 골라지는지는 사진과 대조했지만 cm 단위 값은 참고용**이고, 실제 미쿠에 적용한 모습은 아직 확인하지 못했습니다(조합 적용 엔진 필요).
+
+## pose_info.json / people/pN.json
 
 `image`, `camera` 블록은 `spatial_info.json`과 같은 형식입니다. EXIF에 초점거리가 없으면 24mm로 가정하고 `camera.assumed: true`로 표시합니다.
 
-`user` 블록:
+`user` 블록(`people/pN.json`은 이 블록에 `person_id`, `mask_value`가 붙은 것):
 
 | 필드 | 내용 |
 | --- | --- |
@@ -84,26 +121,36 @@ curl -L -o photos/pub_oTweoxMKdkA.jpg "https://unsplash.com/photos/oTweoxMKdkA/d
 
 좌/우(`left_*`, `hands.left`)는 **사람 본인 기준**입니다. 정면 사진에서 `left_*`는 화면 오른쪽에 있습니다.
 
-## 동작 방식
+## 동작 방식 (인식)
 
 - 손·얼굴은 관절 위치로 영역을 정한 뒤 **원본 해상도 사진에서 잘라 확대**해서 인식합니다. 전신 사진은 손이 10~20px라 사진 전체로는 인식되지 않습니다.
 - 손동작 판정은 손가락 관절 21개 위치를 보는 **직접 만든 규칙**입니다. 예: Victory = 검지·중지 펴짐 + 약지·새끼 접힘 + 두 손가락이 벌어짐(`tip_gap_ratio` 1.2 이상, 붙인 두 손가락은 V로 안 봄). MediaPipe 기본 분류기는 같은 V도 자르는 위치에 따라 결과가 바뀌어서 `mp_gesture`에 참고용으로만 남겼습니다.
-- 판정 기준값(손가락 각도 37도, V 벌림 1.2배, 하트 거리 손바닥 0.6배, 표정 0.3)은 임시값입니다. 사진을 더 모아 조정할 예정입니다.
+- 여러 명이면 화면에서 큰 사람부터 `p0`, `p1` … 입니다. 사람 높이가 사진 높이의 15% 미만이거나 팔 관절이 절반 넘게 가려진 사람은 따라하기 대상에서 뺍니다(`eligible: false`).
+- 판정 기준값(손가락 각도 37도, V 벌림 1.2배, 하트 거리 손바닥 0.6배, 표정 0.3, 사람 크기 15%)은 임시값입니다. 사진을 더 모아 조정할 예정입니다.
 
 ## 테스트
 
 ```
-.venv\Scripts\python test_pose_geo.py <MICUT--placement-decision 저장소>/data
+.venv\Scripts\python test_candidates.py     # 포즈 후보: 팔 프리셋 복원, 손동작·표정 대응, 장면별 기본 자세, 출력 구조
+.venv\Scripts\python test_people.py         # 여러 명: 합성한 2인 사진, 마스크 번호, 사람 없음 (photos/mp_pose.jpg 필요)
+.venv\Scripts\python test_pose_geo.py <MICUT--placement-decision 저장소>/data   # 바닥 기준 위치 계산
+.venv\Scripts\python eval.py labels.example.csv   # 라벨과 비교해 탐지율·판정 정확도 출력 (틀만 있음, 라벨 사진은 모으는 중)
 ```
 
-sample1 기하 결과로 바닥 위치 계산을 검증합니다. 바닥 점 2000개를 depth.npy 결과와 비교했을 때 차이 중앙값은 1.3cm입니다. 같은 테스트로 위치·방향을 알고 있는 가짜 사람도 복원합니다.
+- `test_pose_geo.py`: sample1 기하 결과의 바닥 점 2000개를 depth.npy 결과와 비교했을 때 차이 중앙값 1.3cm. 위치·방향을 알고 있는 가짜 사람도 복원합니다.
+
+## 처리 시간
+
+노트북 CPU, 1536×2048 사진 기준 실측(2026-11-16): 포즈 0.3초 + 손·얼굴 인당 0.25초 + 포즈 후보 1ms 미만. 프로그램을 새로 띄울 때 모델을 읽는 시간 약 1.2초가 처음 한 번 더 듭니다.
 
 ## 한계
 
+- **포즈 후보를 실제 미쿠에 적용해 본 적이 없습니다.** 조합을 관절 회전으로 바꾸는 엔진이 이 저장소에 없어서, 지금은 ID·범위·구조 검사와 사진 대조까지만 했습니다.
+- **프리셋 라이브러리는 노션 스냅샷을 옮긴 것**(`presets_v060.json`)입니다. 원본 파일을 받으면 교체합니다.
 - **바닥 기준 위치는 계산식 검증까지만 했습니다.** 사람이 찍힌 사진의 기하 결과가 아직 없습니다.
-- **사람이 화면에 작게 찍히거나 가려지면 사람을 찾지 못합니다.** 손이 작으면 손동작도 인식되지 않습니다.
-- **사진에 여러 명이 있으면 누구를 잡을지 보장되지 않습니다.** 지금은 1명만 찾습니다(수정 예정).
+- **사람이 화면에 작게 찍히거나 가려지면 사람을 찾지 못합니다.** 여러 명일 때도 작은 사람(뒤 배경 행인 등)은 대부분 목록에 안 나옵니다. 손이 작으면 손동작도 인식되지 않습니다.
+- 여러 명 인식은 사람을 이어 붙인 합성 사진으로만 확인했습니다. 실제 여러 명 사진, 붙어 선 사람은 미확인입니다.
+- 팔 깊이(앞뒤)는 MediaPipe 추정이 부정확해서 프리셋을 고를 때 조금만 반영합니다. 몸 뒤로 뺀 팔(A02)은 따라하지 않습니다.
 - 손을 특이한 각도로 들면(예: 엄지를 옆으로 뻗은 V) 손가락 위치 자체가 틀리게 잡혀 판정에 실패합니다.
 - 주먹(`Closed_Fist`)은 엄지까지 접혀 있다고 판정될 때만 나옵니다. 주먹 쥔 엄지가 펴진 것으로 잡히는 경우가 많아 놓치기 쉽습니다.
 - 뒷모습 사진도 관절은 나오지만, 얼굴 점이 뒤통수에 찍히고 좌/우·정면 방향이 맞는지는 확인하지 않았습니다.
-- 처리 시간은 아직 측정하지 않았습니다.

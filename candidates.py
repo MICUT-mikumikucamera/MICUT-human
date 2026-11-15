@@ -1,4 +1,4 @@
-"""미쿠 포즈 후보 생성: 사람 관측(pose_info.json) + 장면(기하 spatial_info.json) → pose_candidates.json
+"""미쿠 포즈 후보 생성: 사람 관측(pose.py 결과) + 장면(기하 spatial_info.json) → pose_candidates.json
 
 사용:
   .venv\\Scripts\\python candidates.py out\\<이름>                  # 사람 따라하기 + 저장 조합 (장면 정보 없으면 바닥 서기 가정)
@@ -277,24 +277,21 @@ def generate(user, scene, mirror=False, job_id=None, person_id=None):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("out_dir", help="pose.py 결과 폴더 (pose_info.json)")
+    ap.add_argument("out_dir", help="pose.py 결과 폴더 (people.json, people/pN.json)")
     ap.add_argument("--geo", help="기하 결과 폴더 (spatial_info.json)")
-    ap.add_argument("--person", help="여러 명일 때 참고 인물 (people/pN.json). 기본 = pose_info.json의 인물")
+    ap.add_argument("--person", help="참고 인물 (예: p1). 기본 = people.json의 추천 인물")
     ap.add_argument("--solo", action="store_true", help="사람을 따라 하지 않음")
     ap.add_argument("--mirror", action="store_true", help="거울처럼: 사람 오른팔 → 미쿠 왼팔")
     ap.add_argument("--tags", default="", help="장면 태그 수동 지정 (쉼표 구분, 예: sea,night)")
     ap.add_argument("--job-id")
     a = ap.parse_args()
     d = Path(a.out_dir)
-    if a.solo:
-        user, pid = None, None
-    elif a.person:
-        user, pid = json.loads((d / "people" / f"{a.person}.json").read_text(encoding="utf-8")), a.person
-    else:
-        user, pid = json.loads((d / "pose_info.json").read_text(encoding="utf-8"))["user"], "p0"
+    # 참고 인물: --person 지정 > 인물 목록의 추천 인물. 추천 인물이 없으면(사람 없음·전원 대상 아님) 단독샷 후보만
+    pid = None if a.solo else a.person or json.loads((d / "people.json").read_text(encoding="utf-8"))["recommended_person_id"]
+    user = json.loads((d / "people" / f"{pid}.json").read_text(encoding="utf-8")) if pid else None
     import scene_tags
     tags = [t for t in a.tags.split(",") if t] or scene_tags.tags_for(d, a.geo)
-    result = generate(user, load_scene(a.geo, tags), a.mirror, a.job_id, pid if user else None)
+    result = generate(user, load_scene(a.geo, tags), a.mirror, a.job_id, pid)
     (d / "pose_candidates.json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
     for c in result["candidates"]:
         arms = {s: f"{v['id']}{v['params']}" for s, v in c["combo"].get("arms", {}).items()}
