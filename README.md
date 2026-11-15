@@ -67,7 +67,7 @@ curl -L -o models/face_landmarker.task https://storage.googleapis.com/mediapipe-
 | 폴더 | 사진 | 보여주는 것 |
 | --- | --- | --- |
 | `examples/mp_pose/` | MediaPipe 공식 예제 (전신 요가 자세) | 관절 33개, 발 위치, `feet_ok`, `body_height_px`. 양팔 벌린 자세 → 팔 프리셋 A11(옆으로 벌리기) |
-| `examples/unsplash_v/` | [Unsplash 사진](https://unsplash.com/photos/oTweoxMKdkA) (Brooke Cagle, Unsplash License) | 손동작 `Victory`, 표정 `happy` → 팔 A03(얼굴 옆) + 손가락 H05(브이) + 표정 E11. 반대손 V는 화면 끝에 잘려 건너뜀 |
+| `examples/unsplash_v/` | [Unsplash 사진](https://unsplash.com/photos/oTweoxMKdkA) (Brooke Cagle, Unsplash License) | 손동작 `Victory`, 표정 `happy` → 팔 A03(얼굴 옆) + 손가락 H05(브이) + 표정 E01(미소). 반대손 V는 화면 끝에 잘려 건너뜀 |
 | `examples/people.example.json` | (설명용 값) | 두 명 중 한 명이 작아서 대상에서 빠지는 경우 |
 | `examples/pose_candidates.example.json` | unsplash_v 관측 + 가상의 좌석 1개 | 서기·앉기 따라하기 후보와 저장 조합 후보 |
 
