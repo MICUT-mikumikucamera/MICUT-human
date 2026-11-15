@@ -1,0 +1,308 @@
+"""미쿠 포즈 후보 생성: 사람 관측(pose_info.json) + 장면(기하 spatial_info.json) → pose_candidates.json
+
+사용:
+  .venv\\Scripts\\python candidates.py out\\<이름>                  # 사람 따라하기 + 저장 조합 (장면 정보 없으면 바닥 서기 가정)
+  .venv\\Scripts\\python candidates.py out\\<이름> --geo <기하 폴더>  # 좌석 높이에 맞는 앉기 후보 추가
+  옵션: --solo(사람 무시) --mirror(거울처럼 좌우 반전) --person p1(여러 명일 때) --tags sea,night(장면 태그 수동 지정)
+포즈 표현은 프리셋 라이브러리 v0.6.0 조합 형식(micut-pose-combo/0.6). 위치는 넣지 않음(배치 담당).
+형식 설명: docs/pose_json.md
+"""
+import argparse, json
+from pathlib import Path
+
+import numpy as np
+
+HERE = Path(__file__).parent
+LIB = json.loads((HERE / "presets_v060.json").read_text(encoding="utf-8"))
+SONGS = json.loads((HERE / "song_poses.json").read_text(encoding="utf-8"))
+MAX_CANDIDATES = 5
+MIN_VIS = 0.5          # pose.py FEET_MIN_VIS와 같은 기준
+# 미쿠 팔 길이(어깨~손목). 저장 조합의 "팔 길이를 N cm 넘음" 기록 3건(MV01·MV06·MV08)에서 역산한 값이 모두 0.398
+MIKU_ARM_M = 0.398
+CHEST_UP = 0.6         # 가슴 기준점 = 엉덩이 중점에서 어깨 중점 쪽으로 이 비율 (미쿠 뼈 위치를 몰라서 근사)
+ARM_PER_TORSO = 1.1    # 사람 팔 길이(어깨~손목) ÷ 몸통 길이(어깨 중점~엉덩이 중점). 내 사진에서 편 팔 0.54~0.56 / 몸통 0.49~0.50
+NOT_OBSERVABLE = {"A02"}  # 뒤로 빼기: 손이 몸 뒤면 가려져 관측이 안 됨. 깊이 잡음으로 내린 팔이 A02로 잡혀서 따라하기에서 제외
+HEAD_DROP = 0.08       # 머리 기준점 = 양 귀 중점에서 이만큼(m) 아래. A07(턱 아래) 손목이 기준점보다 3.8cm 아래인 데서 추정
+DEPTH_WEIGHT = np.array([1.0, 1.0, 0.3])  # 프리셋 고를 때 앞뒤 차이는 조금만 반영. MediaPipe 깊이가 가장 부정확(내린 팔이 A02 뒤로 빼기로 잡혔음)
+HAPPY_BIG = 0.7        # 웃음 점수가 이 이상이면 E11(활짝 웃음), 아니면 E01(미소)
+SIT_KNEE_DEG = 130     # 양 무릎 각도가 이보다 작으면 사람이 앉아 있다고 봄
+ARM = {"left": (11, 13, 15), "right": (12, 14, 16)}  # 어깨, 팔꿈치, 손목
+FINGERS = {"Victory": "H05", "Open_Palm": "H02", "Closed_Fist": "H04", None: "H01"}
+EXPRESSION = {"surprised": "E06"}  # happy는 점수로 E01/E11, angry·sad는 대응 프리셋이 없어 E00
+# 관측한 손동작과 어울리는 저장 조합(따라하기 후보 뒤에 붙임)
+RELATED = {"Victory": ["COL_V", "COL_GYARU"], "heart": ["COL_HEART", "COL_HALF"], "Open_Palm": ["COL_WAVE"]}
+DEFAULT_PRESETS = ["COL_V", "COL_WAVE", "COL_HEART", "COL_MIKU", "COL_CHEEK"]  # 단독샷 기본 순서(임시)
+
+
+# ---------- 장면 ----------
+
+def load_scene(geo_dir, tags):
+    """기하 결과 → 후보 생성에 쓰는 것만. 기하가 없으면 바닥이 있다고 가정."""
+    if not geo_dir:
+        return {"source": "assumed_floor", "floor": True, "seats": [], "tags": tags}
+    info = json.loads((Path(geo_dir) / "spatial_info.json").read_text(encoding="utf-8"))
+    cand = info.get("candidates") or {}
+    # 테이블 상판도 좌석 후보로 나옴(기하 v5 문서) → 제외
+    seats = [{"id": s["id"], "height_m": s["height_m"]} for s in cand.get("seats", []) if s.get("on_object") != "table"]
+    return {"source": info.get("schema_version", "geometry.v1"),
+            "floor": bool(info.get("ground_plane")) and cand.get("floor") is not None, "seats": seats, "tags": tags}
+
+
+def bases_for(scene):
+    """장면에서 쓸 수 있는 기본 자세 목록: [(base_id, requires)]. 서기 먼저."""
+    out = []
+    if scene["floor"]:
+        out.append(("B01", {"environment": LIB["bases"]["B01"]["environment"]}))
+    for bid in ("B05", "B07"):
+        b = LIB["bases"][bid]
+        if "floor" in b["environment"] and not scene["floor"]:
+            continue
+        c = next(c for c in b["controls"] if c["key"] == "seatHeight")
+        ids = [s["id"] for s in scene["seats"] if c["min"] <= s["height_m"] <= c["max"]]
+        if ids:
+            out.append((bid, {"environment": b["environment"], "seat_height_m": [c["min"], c["max"]], "seat_ids": ids}))
+    return out
+
+
+def requires_of(combo):
+    req = {"environment": LIB["bases"][combo["base"]["id"]]["environment"]}
+    if combo.get("wall"):
+        req["wall"] = True
+    return req
+
+
+# ---------- 사람 관측 → 조합 ----------
+
+def body_frame(P):
+    """MediaPipe 상대 3D(x 오른쪽, y 아래, z 멀어짐) → 몸통 기준 축 (왼쪽, 위, 앞). 라이브러리 convention과 같은 방향."""
+    sh, hip = (P[11] + P[12]) / 2, (P[23] + P[24]) / 2
+    up = (sh - hip) / np.linalg.norm(sh - hip)
+    left = P[11] - P[12]
+    left = left - (left @ up) * up
+    left /= np.linalg.norm(left)
+    return np.array([left, up, np.cross(left, up)]), sh, hip
+
+
+def fit_arm(P, side, gesture=None):
+    """사람 한쪽 팔 → 가장 가까운 팔 프리셋 + 파라미터. 반환 (preset_id, params, residual_m).
+    프리셋 선택 = 조절 전 기본 손 위치가 관측과 가장 가까운 것. 조절 후 오차로 고르면 조절 범위가 넓은 프리셋
+    (A10 앞으로 뻗기 등)이 얼굴 옆 브이까지 다 가져감(내 사진 실측)."""
+    F, sh_mid, hip_mid = body_frame(P)
+    s, e, w = ARM[side]
+    # 사람 → 미쿠 크기. 어깨 기준 프리셋 = 이 팔 길이 기준(팔이 얼마나 펴졌는지가 보존됨).
+    # 머리·가슴·엉덩이 기준 프리셋 = 몸통 길이 기준(몸 어디쯤에 손이 있는지가 보존됨). MediaPipe 팔 길이는 카메라 쪽으로
+    # 뻗으면 0.31~0.56m로 흔들리고 몸통은 0.49~0.54m로 안정적(내 사진 실측)이라 팔 길이 하나로 다 맞추면 얼굴 옆 손이 멀어짐
+    k_arm = MIKU_ARM_M / (np.linalg.norm(P[e] - P[s]) + np.linalg.norm(P[w] - P[e]))
+    k = MIKU_ARM_M / (ARM_PER_TORSO * np.linalg.norm(sh_mid - hip_mid))
+    anchors = {"shoulder": (P[s], k_arm), "chest": (hip_mid + CHEST_UP * (sh_mid - hip_mid), k), "hips": (hip_mid, k),
+               "head": ((P[7] + P[8]) / 2 - HEAD_DROP * F[1], k)}
+    best = None
+    for pid, a in LIB["arms"].items():
+        if pid in NOT_OBSERVABLE:
+            continue
+        if gesture == "Victory" and a["contact"]:
+            continue  # 볼콕·꽃받침·허리 얹기는 손이 몸에 닿는 자세 → 브이 손에는 안 씀 (얼굴 옆 브이가 볼콕 A05로 잡혔음)
+        origin, scale = anchors[a["anchor"]]
+        t = F @ (P[w] - origin) * scale          # [왼쪽, 위, 앞]
+        if side == "right":
+            t[0] = -t[0]                         # → [바깥, 위, 앞]
+        o = np.array(a["offset"], float)
+        d = float(np.linalg.norm((t - o) * DEPTH_WEIGHT))
+        if best is None or d < best[0]:
+            best = (d, pid, a, t, o)
+    _, pid, a, t, o = best
+    rng = {c["key"]: (c["min"], c["max"]) for c in a["controls"]}
+    # reach = 목표를 (1+reach)배. 어깨 기준 프리셋의 저장 조합에서만 확인된 식이라 그때만 사용
+    r = float(np.clip(np.linalg.norm(t) / np.linalg.norm(o) - 1, *rng["reach"])) if a["anchor"] == "shoulder" else 0.0
+    keys = ("side", "up", "fwd")
+    p = np.clip(t / (1 + r) - o, [rng[q][0] for q in keys], [rng[q][1] for q in keys])
+    params = {"up": round(float(p[1]), 3), "side": round(float(p[0]), 3), "fwd": round(float(p[2]), 3)}
+    if abs(r) >= 0.005:
+        params["reach"] = round(r, 2)
+    return pid, params, float(np.linalg.norm(t - (o + p) * (1 + r)))
+
+
+def is_sitting(P, vis):
+    def knee(h, k, a):
+        u, v = P[h] - P[k], P[a] - P[k]
+        return np.degrees(np.arccos(np.clip(u @ v / (np.linalg.norm(u) * np.linalg.norm(v)), -1, 1)))
+    if min(vis[i] for i in (23, 24, 25, 26, 27, 28)) < MIN_VIS:
+        return False
+    return bool(knee(23, 25, 27) < SIT_KNEE_DEG and knee(24, 26, 28) < SIT_KNEE_DEG)
+
+
+def from_human(user, scene, mirror):
+    """사람 따라하기 후보: 상체(팔·손·표정)는 관측, 큰 자세(하체)는 장면."""
+    if user is None:
+        return []
+    P = np.array([j["mp_world"] for j in user["joints"]])
+    vis = [j["visibility"] for j in user["joints"]]
+    src = {"left": "right", "right": "left"} if mirror else {"left": "left", "right": "right"}  # 미쿠 쪽 → 사람 쪽
+    hands, face = user["hands"], user["face"]
+
+    upper = {"arms": {}, "wrists": {}, "fingers": {}}
+    observed, fidelity, preserve, names, residuals = {}, {}, [], [], []
+    for side in ("left", "right"):
+        h = src[side]
+        if min(vis[i] for i in ARM[h]) < MIN_VIS:
+            upper["arms"][side] = {"id": "A01", "params": {}}
+            upper["fingers"][side] = {"id": "H01", "params": {}}
+            observed[f"{side}_arm"] = "default_low_visibility"
+            continue
+        g = hands[h]["gesture"]
+        pid, params, res = fit_arm(P, h, g)
+        upper["arms"][side] = {"id": pid, "params": params}
+        upper["fingers"][side] = {"id": FINGERS[g], "params": {}}
+        observed[f"{side}_arm"] = "copied"
+        fidelity[f"{side}_arm_residual_m"] = round(res, 3)
+        residuals.append(res)
+        if g == "Victory":
+            upper["wrists"][side] = {"id": "W01", "params": {"faceCamera": 1}}
+            preserve.append({"side": side, "part": "fingers", "gesture": "peace"})
+        if g:
+            names.append(f"{'왼손' if side == 'left' else '오른손'} {g}")
+    seen = [hands[src[s]]["gesture"] for s in ("left", "right")]
+    hint = next((RELATED[g][0] for g in ("Victory", "Open_Palm") if g in seen), None)
+    if hands["two_hand_heart"]:  # 양손 관계가 핵심 → 협동 세트가 양팔·손을 소유
+        upper = {"coop": {"id": "C01", "params": {}}}
+        observed = {"left_arm": "coop", "right_arm": "coop"}
+        fidelity, residuals = {}, []
+        preserve, names, hint = [{"side": "both", "part": "coop", "gesture": "heart"}], ["양손 하트"], "COL_HEART"
+    if "wrists" in upper and not upper["wrists"]:
+        del upper["wrists"]
+
+    happy = (face.get("scores") or {}).get("happy", 0)
+    expr = ("E11" if happy >= HAPPY_BIG else "E01") if face["preset"] == "happy" else EXPRESSION.get(face["preset"], "E00")
+    sitting = is_sitting(P, vis)
+    score0 = (0.9 - min(0.3, 2 * float(np.mean(residuals)) if residuals else 0.0)
+              - 0.1 * sum(v == "default_low_visibility" for v in observed.values()))
+
+    out = []
+    for bid, req in bases_for(scene):
+        seated = bid != "B01"
+        base_name = LIB["bases"][bid]["name"]
+        combo = {"schema": "micut-pose-combo/0.6", "base": {"id": bid, "params": {}}, **upper,
+                 "gaze": {"target": "camera"}, "expression": {"id": expr},
+                 "meta": {"id": "", "name": "따라하기: " + (", ".join(names) or "팔 자세") + (f" + {base_name}" if seated else "")}}
+        out.append({"source": "human", "combo": combo, "requires": req, "mirror": mirror, "observed": observed,
+                    "fidelity": fidelity, "preserve": preserve, "collection_hint": hint,
+                    "score": round(max(score0 - (0.0 if seated == sitting else 0.1), 0.1), 2),
+                    "reason": f"사람 관측 상체 + {base_name}" + (" (사람도 앉아 있음)" if seated and sitting else "")})
+    return out
+
+
+# ---------- 저장 조합 ----------
+
+def preset_candidate(cid, scene, score, reason):
+    """저장 조합 1개 → 후보. 장면에서 못 쓰면 None."""
+    combo = LIB["combos"][cid]
+    req = requires_of(combo)
+    if "floor" in req["environment"] and not scene["floor"]:
+        return None
+    if "seat" in req["environment"] or req.get("wall") or not req["environment"]:
+        return None  # 저장 조합의 앉기·벽 기대기·공중 자세는 장면 판단 규칙이 생기면 연결 (docs/todo.md)
+    keep = {k: v for k, v in combo.items() if k not in ("camera", "reference")}  # 제작용 카메라·참고 이미지는 제외
+    coop = combo.get("coop", {}).get("id")
+    return {"source": "preset", "combo_ref": cid, "combo": keep, "requires": req,
+            "preserve": [{"side": "both", "part": "coop", "gesture": LIB["coop"][coop]["name"]}] if coop else [],
+            "collection_hint": cid if cid.startswith("COL_") else None, "score": score, "reason": reason}
+
+
+def from_presets(user, scene, mirror):
+    """저장 조합 후보. 사람이 있으면 관측한 손동작과 어울리는 조합을 먼저."""
+    ids = []
+    if user:
+        h = user["hands"]
+        for g in (["heart"] if h["two_hand_heart"] else []) + [h["left"]["gesture"], h["right"]["gesture"]]:
+            ids += [c for c in RELATED.get(g, []) if c not in ids]
+    related = len(ids)
+    ids += [c for c in DEFAULT_PRESETS if c not in ids]
+    out = [preset_candidate(c, scene, 0.6 if i < related else 0.4,
+                            "관측한 손동작과 어울리는 저장 조합" if i < related else "저장 조합(기본 목록)") for i, c in enumerate(ids)]
+    return [c for c in out if c]
+
+
+def from_song(user, scene, mirror):
+    """노래 상징 포즈: 장면 태그와 겹치는 곡의 저장 조합. 태그 표는 song_poses.json (초안).
+    장면 태그는 지금 --tags로만 들어옴. 자동 태그는 scene_tags.py에서 채울 예정."""
+    out = []
+    for cid, song in SONGS["songs"].items():
+        hit = sorted(set(song["tags"]) & set(scene["tags"]))
+        if hit:
+            c = preset_candidate(cid, scene, 0.7, f"장면 태그 {hit} ↔ 노래 '{song['title']}'")
+            if c:
+                c["source"] = "song"
+                out.append(c)
+    return out
+
+
+def from_scene(user, scene, mirror):
+    """(뼈대) 배경·상황에 맞는 포즈: 사람과 다른 포즈, 물체와 상호작용하는 포즈.
+    입력: user = 사람 관측(없으면 None), scene = load_scene 결과(floor, seats, tags).
+    반환: 다른 생성기와 같은 후보 목록(source "scene"). 규칙 또는 LLM으로 채움 → docs/todo.md 1번."""
+    return []
+
+
+GENERATORS = [from_human, from_song, from_scene, from_presets]
+
+
+def check_ids(combo):
+    """조합이 쓰는 ID가 전부 라이브러리에 있는지."""
+    assert combo["base"]["id"] in LIB["bases"], combo["base"]
+    for part in ("arms", "wrists", "fingers", "legs"):
+        for side, v in combo.get(part, {}).items():
+            assert side in ("left", "right") and v["id"] in LIB[part], (part, side, v)
+    for part in ("torso", "head"):
+        assert set(combo.get(part, {})) <= set(LIB[part]), combo[part]
+    if "coop" in combo:
+        assert combo["coop"]["id"] in LIB["coop"], combo["coop"]
+    assert combo["expression"]["id"] in LIB["expressions"] and combo["gaze"]["target"] in LIB["gazeTargets"]
+
+
+def generate(user, scene, mirror=False, job_id=None, person_id=None):
+    cands = [c for g in GENERATORS for c in g(user, scene, mirror)] if bases_for(scene) else []
+    cands = sorted(cands, key=lambda c: -c["score"])[:MAX_CANDIDATES]  # 같은 점수는 생성기 순서 유지
+    for i, c in enumerate(cands):
+        c = cands[i] = {"candidate_id": f"c{i}", **c}
+        if c["source"] == "human":
+            c["combo"]["meta"]["id"] = c["candidate_id"]
+        check_ids(c["combo"])
+    return {"schema_version": "micut.pose_candidates/0.2", "job_id": job_id,
+            "preset_library_version": LIB["version"], "model": LIB["model"],
+            "person": {"person_id": person_id, "mode": "human"} if user else None,
+            "scene": {"source": scene["source"], "tags": scene["tags"]},
+            "candidates": cands,
+            "failure": None if cands else {"code": "NO_SUPPORT", "message": "서거나 앉을 수 있는 곳을 찾지 못함"}}
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("out_dir", help="pose.py 결과 폴더 (pose_info.json)")
+    ap.add_argument("--geo", help="기하 결과 폴더 (spatial_info.json)")
+    ap.add_argument("--person", help="여러 명일 때 참고 인물 (people/pN.json). 기본 = pose_info.json의 인물")
+    ap.add_argument("--solo", action="store_true", help="사람을 따라 하지 않음")
+    ap.add_argument("--mirror", action="store_true", help="거울처럼: 사람 오른팔 → 미쿠 왼팔")
+    ap.add_argument("--tags", default="", help="장면 태그 수동 지정 (쉼표 구분, 예: sea,night)")
+    ap.add_argument("--job-id")
+    a = ap.parse_args()
+    d = Path(a.out_dir)
+    if a.solo:
+        user, pid = None, None
+    elif a.person:
+        user, pid = json.loads((d / "people" / f"{a.person}.json").read_text(encoding="utf-8")), a.person
+    else:
+        user, pid = json.loads((d / "pose_info.json").read_text(encoding="utf-8"))["user"], "p0"
+    import scene_tags
+    tags = [t for t in a.tags.split(",") if t] or scene_tags.tags_for(d, a.geo)
+    result = generate(user, load_scene(a.geo, tags), a.mirror, a.job_id, pid if user else None)
+    (d / "pose_candidates.json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+    for c in result["candidates"]:
+        arms = {s: f"{v['id']}{v['params']}" for s, v in c["combo"].get("arms", {}).items()}
+        print(f"{c['candidate_id']} {c['score']:.2f} {c['source']:6s} {c['combo']['base']['id']} {c.get('combo_ref') or ''} "
+              f"{arms or c['combo'].get('coop', '')} {c.get('fidelity') or ''} | {c['reason']}")
+    if result["failure"]:
+        raise SystemExit(f"후보 없음: {result['failure']}")
+
+
+if __name__ == "__main__":
+    main()

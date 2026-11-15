@@ -7,6 +7,10 @@
     "person_id": "p0",
     "mode": "human"
   },
+  "scene": {
+    "source": "geometry.v5",
+    "tags": []
+  },
   "candidates": [
     {
       "candidate_id": "c0",
@@ -21,9 +25,9 @@
           "left": {
             "id": "A03",
             "params": {
-              "up": 0.02,
-              "side": -0.01,
-              "fwd": 0.0
+              "up": 0.012,
+              "side": 0.058,
+              "fwd": -0.053
             }
           },
           "right": {
@@ -53,11 +57,11 @@
           "target": "camera"
         },
         "expression": {
-          "id": "E11"
+          "id": "E01"
         },
         "meta": {
           "id": "c0",
-          "name": "따라하기: 왼손 브이"
+          "name": "따라하기: 왼손 Victory"
         }
       },
       "requires": {
@@ -71,7 +75,7 @@
         "right_arm": "default_low_visibility"
       },
       "fidelity": {
-        "left_arm_residual_m": 0.03
+        "left_arm_residual_m": 0.0
       },
       "preserve": [
         {
@@ -81,8 +85,8 @@
         }
       ],
       "collection_hint": "COL_V",
-      "score": 0.9,
-      "reason": "관측 왼손 브이·활짝 웃음, 바닥 서기"
+      "score": 0.8,
+      "reason": "사람 관측 상체 + 편안한 양발 서기"
     },
     {
       "candidate_id": "c1",
@@ -97,9 +101,9 @@
           "left": {
             "id": "A03",
             "params": {
-              "up": 0.02,
-              "side": -0.01,
-              "fwd": 0.0
+              "up": 0.012,
+              "side": 0.058,
+              "fwd": -0.053
             }
           },
           "right": {
@@ -129,11 +133,11 @@
           "target": "camera"
         },
         "expression": {
-          "id": "E11"
+          "id": "E01"
         },
         "meta": {
           "id": "c1",
-          "name": "따라하기: 왼손 브이 + 의자 앉기"
+          "name": "따라하기: 왼손 Victory + 의자에 편하게 앉기"
         }
       },
       "requires": {
@@ -144,6 +148,9 @@
         "seat_height_m": [
           0.38,
           0.52
+        ],
+        "seat_ids": [
+          2
         ]
       },
       "mirror": false,
@@ -152,7 +159,7 @@
         "right_arm": "default_low_visibility"
       },
       "fidelity": {
-        "left_arm_residual_m": 0.03
+        "left_arm_residual_m": 0.0
       },
       "preserve": [
         {
@@ -162,21 +169,17 @@
         }
       ],
       "collection_hint": "COL_V",
-      "score": 0.8,
-      "reason": "좌석 후보 높이가 B05 범위 안, 상체는 관측 유지"
+      "score": 0.7,
+      "reason": "사람 관측 상체 + 의자에 편하게 앉기"
     },
     {
       "candidate_id": "c2",
       "source": "preset",
-      "combo_ref": "COL_HEART",
+      "combo_ref": "COL_V",
       "combo": {
         "schema": "micut-pose-combo/0.6",
         "base": {
           "id": "B01",
-          "params": {}
-        },
-        "coop": {
-          "id": "C01",
           "params": {}
         },
         "gaze": {
@@ -186,8 +189,30 @@
           "id": "E01"
         },
         "meta": {
-          "id": "COL_HEART",
-          "name": "완전 하트"
+          "id": "COL_V",
+          "name": "브이",
+          "status": "시각 검토용",
+          "notes": "기존 컬렉션 12종 · v0.6 파츠 조합"
+        },
+        "arms": {
+          "right": {
+            "id": "A03",
+            "params": {}
+          }
+        },
+        "wrists": {
+          "right": {
+            "id": "W01",
+            "params": {
+              "faceCamera": 1
+            }
+          }
+        },
+        "fingers": {
+          "right": {
+            "id": "H05",
+            "params": {}
+          }
         }
       },
       "requires": {
@@ -195,16 +220,123 @@
           "floor"
         ]
       },
-      "preserve": [
-        {
-          "side": "both",
-          "part": "coop",
-          "gesture": "heart"
+      "preserve": [],
+      "collection_hint": "COL_V",
+      "score": 0.6,
+      "reason": "관측한 손동작과 어울리는 저장 조합"
+    },
+    {
+      "candidate_id": "c3",
+      "source": "preset",
+      "combo_ref": "COL_GYARU",
+      "combo": {
+        "schema": "micut-pose-combo/0.6",
+        "base": {
+          "id": "B01",
+          "params": {}
+        },
+        "gaze": {
+          "target": "camera"
+        },
+        "expression": {
+          "id": "E01"
+        },
+        "meta": {
+          "id": "COL_GYARU",
+          "name": "갸루 피스",
+          "status": "시각 검토용",
+          "notes": "기존 컬렉션 12종 · v0.6 파츠 조합"
+        },
+        "arms": {
+          "right": {
+            "id": "A03",
+            "params": {
+              "up": -0.05,
+              "fwd": 0.06
+            }
+          }
+        },
+        "wrists": {
+          "right": {
+            "id": "W01",
+            "params": {
+              "roll": 90,
+              "faceCamera": 1
+            }
+          }
+        },
+        "fingers": {
+          "right": {
+            "id": "H05",
+            "params": {}
+          }
         }
-      ],
-      "collection_hint": "COL_HEART",
-      "score": 0.5,
-      "reason": "저장 조합(단독샷 후보)"
+      },
+      "requires": {
+        "environment": [
+          "floor"
+        ]
+      },
+      "preserve": [],
+      "collection_hint": "COL_GYARU",
+      "score": 0.6,
+      "reason": "관측한 손동작과 어울리는 저장 조합"
+    },
+    {
+      "candidate_id": "c4",
+      "source": "preset",
+      "combo_ref": "COL_WAVE",
+      "combo": {
+        "schema": "micut-pose-combo/0.6",
+        "base": {
+          "id": "B01",
+          "params": {}
+        },
+        "gaze": {
+          "target": "camera"
+        },
+        "expression": {
+          "id": "E01"
+        },
+        "meta": {
+          "id": "COL_WAVE",
+          "name": "손 인사",
+          "status": "시각 검토용",
+          "notes": "기존 컬렉션 12종 · v0.6 파츠 조합"
+        },
+        "arms": {
+          "right": {
+            "id": "A03",
+            "params": {
+              "up": 0.03,
+              "side": 0.04
+            }
+          }
+        },
+        "wrists": {
+          "right": {
+            "id": "W01",
+            "params": {
+              "faceCamera": 1
+            }
+          }
+        },
+        "fingers": {
+          "right": {
+            "id": "H03",
+            "params": {}
+          }
+        }
+      },
+      "requires": {
+        "environment": [
+          "floor"
+        ]
+      },
+      "preserve": [],
+      "collection_hint": "COL_WAVE",
+      "score": 0.4,
+      "reason": "저장 조합(기본 목록)"
     }
   ],
   "failure": null

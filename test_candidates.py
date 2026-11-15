@@ -1,0 +1,144 @@
+"""candidates.py 검증. 실행: .venv\\Scripts\\python test_candidates.py
+1) 가짜 사람: 손목을 팔 프리셋의 기본 위치에 놓으면 그 프리셋 + 파라미터 0이 나와야 함 (좌우·거울 포함)
+2) 손동작·표정 → 손가락·손목·협동 세트·표정 프리셋
+3) 장면별 기본 자세: 기하 없음 / 바닥만 / 좌석 있음 / 지지면 없음
+4) 출력 구조·ID·정렬·최대 개수, 노래 태그
+5) 공개 사진 실제 결과(examples/unsplash_v): 얼굴 옆 브이 → A03
+"""
+import json
+from pathlib import Path
+
+import numpy as np
+
+import candidates as C
+
+FLOOR = {"source": "test", "floor": True, "seats": [], "tags": []}
+ARM_H = C.ARM_PER_TORSO * 0.5          # 가짜 사람 팔 길이 (몸통 0.5m)
+K = C.MIKU_ARM_M / ARM_H
+
+
+def fake_user(arms=None, gestures=None, heart=False, face="neutral", happy=0.0, sit=False):
+    """카메라를 보는 가짜 사람. MediaPipe 좌표(x 오른쪽, y 아래, z 멀어짐), 엉덩이 중점 원점.
+    arms = {"left": 프리셋 ID, ...}: 그 프리셋 기본 위치에 손목을 둠. 없으면 A01."""
+    P = np.zeros((33, 3))
+    P[23], P[24] = [0.1, 0, 0], [-0.1, 0, 0]
+    P[11], P[12] = [0.18, -0.5, 0], [-0.18, -0.5, 0]
+    P[7], P[8] = [0.07, -0.68, 0], [-0.07, -0.68, 0]
+    P[25], P[26], P[27], P[28] = [0.1, 0.45, 0], [-0.1, 0.45, 0], [0.1, 0.9, 0], [-0.1, 0.9, 0]
+    if sit:  # 허벅지가 카메라 쪽으로
+        P[25], P[26], P[27], P[28] = [0.1, 0, -0.45], [-0.1, 0, -0.45], [0.1, 0.45, -0.45], [-0.1, 0.45, -0.45]
+    sh_mid, hip_mid = (P[11] + P[12]) / 2, (P[23] + P[24]) / 2
+    for side, (s, e, w) in C.ARM.items():
+        a = C.LIB["arms"][(arms or {}).get(side, "A01")]
+        origin = {"shoulder": P[s], "chest": hip_mid + C.CHEST_UP * (sh_mid - hip_mid), "hips": hip_mid,
+                  "head": (P[7] + P[8]) / 2 + [0, C.HEAD_DROP, 0]}[a["anchor"]]
+        o = np.array(a["offset"]) / K
+        P[w] = origin + [o[0] * (1 if side == "left" else -1), -o[1], -o[2]]
+        d = P[w] - P[s]                                   # 팔꿈치: 팔 길이 합이 ARM_H가 되는 점
+        n = np.cross(d, [0, 0, 1.0]); n /= np.linalg.norm(n)
+        P[e] = P[s] + d / 2 + n * np.sqrt((ARM_H / 2) ** 2 - (np.linalg.norm(d) / 2) ** 2)
+    g = gestures or {}
+    return {"joints": [{"mp_world": p.tolist(), "visibility": 1.0} for p in P],
+            "hands": {"left": {"gesture": g.get("left")}, "right": {"gesture": g.get("right")}, "two_hand_heart": heart},
+            "face": {"preset": face, "scores": {"happy": happy}}}
+
+
+def human(result):
+    return [c for c in result["candidates"] if c["source"] == "human"]
+
+
+# 1) 프리셋 기본 위치 복원
+for pid in C.LIB["arms"]:
+    if pid in C.NOT_OBSERVABLE:
+        continue
+    for side in ("left", "right"):
+        other = "right" if side == "left" else "left"
+        for mirror in (False, True):
+            u = fake_user({(other if mirror else side): pid})
+            c = human(C.generate(u, FLOOR, mirror))[0]
+            arm = c["combo"]["arms"][side]
+            assert arm["id"] == pid, (pid, side, mirror, arm)
+            assert all(abs(v) < 0.002 for v in arm["params"].values()), (pid, side, arm)
+            assert c["fidelity"][f"{side}_arm_residual_m"] < 0.002 and c["mirror"] is mirror
+            assert c["combo"]["arms"][other]["id"] == "A01"
+print("1) 팔 프리셋 12종 × 좌우 × 거울: 기본 위치 복원 통과")
+
+# 범위 밖 손 위치: 파라미터가 허용 범위 안에서 잘리고 남은 차이가 fidelity에 기록
+u = fake_user({"left": "A03"})
+u["joints"][15]["mp_world"][1] -= 0.2 / K                    # 손목을 미쿠 기준 20cm 더 위로
+arm = human(C.generate(u, FLOOR))[0]
+rng = {c["key"]: (c["min"], c["max"]) for c in C.LIB["arms"][arm["combo"]["arms"]["left"]["id"]]["controls"]}
+assert all(rng[k][0] <= v <= rng[k][1] for k, v in arm["combo"]["arms"]["left"]["params"].items())
+print("   범위 밖 손 위치 → 파라미터 범위 안:", arm["combo"]["arms"]["left"], arm["fidelity"])
+
+# 가려진 팔 → 기본 팔
+u = fake_user({"left": "A03"})
+u["joints"][15]["visibility"] = 0.2
+c = human(C.generate(u, FLOOR))[0]
+assert c["combo"]["arms"]["left"] == {"id": "A01", "params": {}} and c["observed"]["left_arm"] == "default_low_visibility"
+
+# 2) 손동작·표정
+c = human(C.generate(fake_user({"left": "A03"}, {"left": "Victory"}, face="happy", happy=0.9), FLOOR))[0]
+assert c["combo"]["fingers"]["left"]["id"] == "H05" and c["combo"]["fingers"]["right"]["id"] == "H01"
+assert c["combo"]["wrists"] == {"left": {"id": "W01", "params": {"faceCamera": 1}}}
+assert c["combo"]["expression"]["id"] == "E11" and c["collection_hint"] == "COL_V"
+assert c["preserve"] == [{"side": "left", "part": "fingers", "gesture": "peace"}]
+c = human(C.generate(fake_user(gestures={"right": "Open_Palm"}, face="happy", happy=0.4), FLOOR))[0]
+assert c["combo"]["fingers"]["right"]["id"] == "H02" and c["combo"]["expression"]["id"] == "E01" and "wrists" not in c["combo"]
+c = human(C.generate(fake_user({"left": "A05"}, {"left": "Victory"}), FLOOR))[0]
+assert not C.LIB["arms"][c["combo"]["arms"]["left"]["id"]]["contact"], "브이 손에 접촉 프리셋이 나오면 안 됨"
+r = C.generate(fake_user({"left": "A08", "right": "A08"}, heart=True, face="surprised"), FLOOR)
+c = human(r)[0]
+assert c["combo"]["coop"]["id"] == "C01" and "arms" not in c["combo"] and c["combo"]["expression"]["id"] == "E06"
+assert [x["combo_ref"] for x in r["candidates"] if x["source"] == "preset"][:2] == ["COL_HEART", "COL_HALF"]
+print("2) 브이·손바닥·양손 하트·표정 대응 통과")
+
+# 3) 장면
+def scene_from(tmp, info):
+    tmp.mkdir(parents=True, exist_ok=True)
+    (tmp / "spatial_info.json").write_text(json.dumps(info), encoding="utf-8")
+    return C.load_scene(tmp, [])
+
+tmp = Path("out") / "_test_scene"
+v5 = {"schema_version": "geometry.v5", "ground_plane": {"camera_height_m": 1.7},
+      "candidates": {"floor": {"id": 1}, "seats": [{"id": 2, "height_m": 0.449, "on_object": "sofa"},
+                                                    {"id": 3, "height_m": 0.70, "on_object": "chair"},
+                                                    {"id": 4, "height_m": 0.747, "on_object": "table"}]}}
+bases = lambda r: [(c["combo"]["base"]["id"], c["requires"].get("seat_ids")) for c in human(r)]
+u = fake_user({"left": "A03"})
+assert bases(C.generate(u, C.load_scene(None, []))) == [("B01", None)]
+assert bases(C.generate(u, scene_from(tmp, {**v5, "candidates": {"floor": {"id": 1}, "seats": []}}))) == [("B01", None)]
+assert bases(C.generate(u, scene_from(tmp, v5))) == [("B01", None), ("B05", [2]), ("B07", [3])]   # 테이블 상판(4)은 제외
+r = C.generate(fake_user({"left": "A03"}, sit=True), scene_from(tmp, v5))
+assert r["candidates"][0]["combo"]["base"]["id"] == "B05", "사람이 앉아 있으면 앉기 후보가 먼저"
+r = C.generate(u, scene_from(tmp, {"schema_version": "geometry.v5", "ground_plane": None, "candidates": None}))
+assert r["candidates"] == [] and r["failure"]["code"] == "NO_SUPPORT"
+real = Path("ref/MICUT--placement-decision-data")
+if real.exists():
+    assert bases(C.generate(u, C.load_scene(real, [])))[0] == ("B01", None)
+print("3) 장면별 기본 자세(기하 없음·바닥만·좌석·지지면 없음) 통과")
+
+# 4) 구조
+example = json.loads(Path("examples/pose_candidates.example.json").read_text(encoding="utf-8"))
+r = C.generate(fake_user({"left": "A03"}, {"left": "Victory"}), scene_from(tmp, v5), job_id="j_test", person_id="p0")
+assert set(r) == set(example), set(r) ^ set(example)
+assert len(r["candidates"]) <= C.MAX_CANDIDATES and [c["candidate_id"] for c in r["candidates"]] == [f"c{i}" for i in range(len(r["candidates"]))]
+assert [c["score"] for c in r["candidates"]] == sorted((c["score"] for c in r["candidates"]), reverse=True)
+for c in r["candidates"]:
+    ex = next(e for e in example["candidates"] if e["source"] == c["source"])
+    assert set(c) == set(ex), (c["source"], set(c) ^ set(ex))
+    assert "camera" not in c["combo"] and "reference" not in c["combo"]
+solo = C.generate(None, FLOOR)
+assert solo["person"] is None and solo["candidates"] and all(c["source"] == "preset" for c in solo["candidates"])
+sea = C.generate(None, {**FLOOR, "tags": ["sea"]})
+assert sea["candidates"][0]["source"] == "song" and sea["candidates"][0]["combo_ref"] == "MV08"  # 심해 소녀. MV12는 공중 자세라 보류
+for cid, combo in C.LIB["combos"].items():
+    C.check_ids(combo)
+print("4) 출력 구조·정렬·단독샷·노래 태그·저장 조합 27개 ID 통과")
+
+# 5) 공개 사진 실제 결과
+u = json.loads(Path("examples/unsplash_v/pose_info.json").read_text(encoding="utf-8"))["user"]
+c = human(C.generate(u, FLOOR))[0]
+assert c["combo"]["arms"]["left"]["id"] == "A03" and c["combo"]["fingers"]["left"]["id"] == "H05", c["combo"]["arms"]
+print("5) examples/unsplash_v: 얼굴 옆 브이 →", c["combo"]["arms"]["left"])
+print("전부 통과")
