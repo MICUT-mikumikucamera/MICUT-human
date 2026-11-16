@@ -60,6 +60,12 @@ def skeleton(combo):
         a = LIB["arms"][pid]
         o = np.array(a["offset"]) + [prm.get("side", 0), prm.get("up", 0), prm.get("fwd", 0)]
         target = (sh if a["anchor"] == "shoulder" else anchors[a["anchor"]]) + o * [sg, 1, 1]
+        coop = LIB["coop"].get(combo.get("coop", {}).get("id"), {})
+        if side not in combo.get("arms", {}) and coop.get("arms", [None, None])[1]:   # 양손 세트: 두 손을 간격만큼 가운데로 모음(관계 풀이 근사)
+            gap = combo["coop"].get("params", {}).get("gap", next((c["default"] for c in coop["controls"] if c["key"] == "gap"), 0.04))
+            target[0] = sg * gap / 2
+            if "handsInFrontOfPelvis" in coop.get("relation", {}):
+                target[2] = np.mean(coop["relation"]["handsInFrontOfPelvis"])
         v = (target - sh) * (1 + prm.get("reach", 0))             # reach = 어깨에서 손까지를 늘리고 줄임
         d = np.linalg.norm(v)
         if d > BODY["arm_length"] * 0.999:                        # 팔 길이를 넘으면 당김(엔진의 자동 당김과 같은 처리)

@@ -25,18 +25,19 @@
           "left": {
             "id": "A11",
             "params": {
-              "up": 0.097,
-              "side": -0.019,
+              "up": 0.091,
+              "side": -0.056,
               "fwd": -0.15,
-              "reach": 0.05
+              "reach": 0.03
             }
           },
           "right": {
             "id": "A11",
             "params": {
-              "up": 0.031,
-              "side": -0.059,
-              "fwd": 0.134,
+              "up": 0.032,
+              "side": -0.06,
+              "fwd": 0.133,
+              "reach": -0.02,
               "elbow": -30
             }
           }
@@ -73,12 +74,12 @@
         "right_arm": "copied"
       },
       "fidelity": {
-        "left_arm_residual_m": 0.025,
+        "left_arm_residual_m": 0.015,
         "right_arm_residual_m": 0.0
       },
       "preserve": [],
       "collection_hint": "COL_WAVE",
-      "score": 0.87,
+      "score": 0.89,
       "reason": "사람 관측 상체 + 편안한 양발 서기"
     },
     {

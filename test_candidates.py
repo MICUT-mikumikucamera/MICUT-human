@@ -125,7 +125,17 @@ assert c["torso"] == {"T07": -12} and c["head"] == {"N01": -20, "N02": -18, "N03
 c = human(C.generate(fake_user(lean_deg=3, head_deg={"yaw": 60, "pitch": 2, "roll": -50}), FLOOR))[0]["combo"]
 assert "torso" not in c and c["head"] == {"N01": 35, "N02": -22}, c.get("head")      # 작은 각도는 생략, 큰 각도는 범위에서 자름
 assert "head" not in human(C.generate(fake_user(), FLOOR))[0]["combo"]
-print("2) 브이·손바닥·양손 하트·표정·몸통 기울임·고개 대응 통과")
+# 두 손 모음: 가슴 앞 C04 / 골반 앞 C05 / 머리 위는 세트 없음
+def hands_at(y, z=-0.15, half=0.04):
+    u = fake_user()
+    u["joints"][15]["mp_world"], u["joints"][16]["mp_world"] = [half, y, z], [-half, y, z]
+    return human(C.generate(u, FLOOR))[0]
+c = hands_at(-0.35)
+assert c["combo"]["coop"] == {"id": "C04", "params": {"gap": round(0.08 * K, 3)}} and "arms" not in c["combo"], c["combo"]
+assert c["observed"] == {"left_arm": "coop", "right_arm": "coop"} and c["preserve"][0]["gesture"] == "hands_together"
+assert hands_at(-0.05)["combo"]["coop"]["id"] == "C05"
+assert "coop" not in hands_at(-0.95)["combo"] and "coop" not in hands_at(-0.35, half=0.15)["combo"]
+print("2) 브이·손바닥·양손 하트·두 손 모음·표정·몸통 기울임·고개 대응 통과")
 
 # 3) 장면
 def scene_from(tmp, info):

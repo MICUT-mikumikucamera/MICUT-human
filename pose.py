@@ -24,6 +24,7 @@ FACE_MODEL = MODEL.with_name("face_landmarker.task")
 CROP_OUT = 256  # 손·얼굴을 잘라 이 크기로 확대해서 인식. 전신 사진 원본 그대로는 손 0개·얼굴 0개 탐지 (예제 사진 실측)
 HANDS = {"left": (15, 19, 17, 11, 13), "right": (16, 20, 18, 12, 14)}  # 손목, 검지, 새끼, 같은 쪽 어깨, 팔꿈치
 V_MIN_GAP = 1.2  # Victory: 검지·중지 끝 간격이 뿌리 간격의 이 배수 이상 (임시값, 붙인 사례 1장 기준)
+SAME_PERSON_IOU = 0.7  # 두 사람의 화면 범위가 이만큼 겹치면 같은 사람이 두 번 잡힌 것으로 봄. 중복은 0.89·0.92, 서로 다른 두 사람은 0.18 이하였음(공개 사진 4장)
 MAX_PEOPLE = 5  # 한 사진에서 찾을 최대 인원
 MIN_HEIGHT_RATIO = 0.15  # 사람 높이 ÷ 사진 높이가 이보다 작으면 따라하기 대상 아님(too_small). 임시값: 0.2 근처인 V1·doubleV1·V3도 손은 찾음
 ARM_JOINTS = [11, 12, 13, 14, 15, 16]  # 어깨·팔꿈치·손목. 절반 넘게 안 보이면 따라하기 대상 아님(low_visibility)
@@ -328,7 +329,16 @@ def process(image=None, geo=None, job_id=None, out_dir=None):
         box = ([cols[0], rows[0], cols[-1] + 1, rows[-1] + 1] if len(rows) else
                np.r_[uv.min(0).clip(0, [w, h]), uv.max(0).clip(0, [w, h])].tolist())
         people.append({"user": user, "uv": uv, "vis": vis, "mask": mask, "box": [float(b) for b in box]})
-    people.sort(key=lambda p: p["box"][1] - p["box"][3])  # 화면에서 큰 사람부터 p0, p1, ...
+    # 같은 사람이 두 번 잡히는 경우가 있음(손 흔드는 사진: 범위가 87% 겹치는 두 결과) → 겹치면 관절이 더 잘 보이는 쪽만
+    def overlap(a, b):
+        iw, ih = min(a[2], b[2]) - max(a[0], b[0]), min(a[3], b[3]) - max(a[1], b[1])
+        inter = max(iw, 0) * max(ih, 0)
+        return inter / ((a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter)
+    kept = []
+    for p in sorted(people, key=lambda p: -p["vis"].mean()):
+        if all(overlap(p["box"], q["box"]) < SAME_PERSON_IOU for q in kept):
+            kept.append(p)
+    people = sorted(kept, key=lambda p: p["box"][1] - p["box"][3])  # 화면에서 큰 사람부터 p0, p1, ...
 
     (out_dir / "people").mkdir(exist_ok=True)
     for old in (out_dir / "people").glob("p*.json"):
