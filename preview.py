@@ -145,17 +145,22 @@ def main():
                   for pid, p in LIB["arms"].items()]
         sheet(panels, 5).save(Path(__file__).parent / "docs" / "arm_presets.jpg", quality=90)
         return
-    d = Path(a.out_dir)
+    print(f"저장: {write_check(a.out_dir)}")
+
+
+def write_check(out_dir):
+    """결과 폴더의 사진(pose_check.jpg) 옆에 후보들을 나란히 → pose_candidates_check.jpg. 반환 = 저장 경로."""
+    d = Path(out_dir)
     cands = json.loads((d / "pose_candidates.json").read_text(encoding="utf-8"))["candidates"]
     panels = [panel(c["combo"], describe(c)) for c in cands]
-    photo = Image.open(d / "pose_check.jpg")
+    photo = Image.open(d / "pose_check.jpg") if (d / "pose_check.jpg").exists() else Image.new("RGB", (W, H), (230, 230, 230))  # 사람 없는 사진
     photo = photo.resize((round(photo.width * H / photo.height), H))
     out = Image.new("RGB", (photo.width + W * len(panels), H), (255, 255, 255))
     out.paste(photo, (0, 0))
     if panels:
         out.paste(sheet(panels), (photo.width, 0))
     out.save(d / "pose_candidates_check.jpg", quality=90)
-    print(f"저장: {d / 'pose_candidates_check.jpg'}")
+    return d / "pose_candidates_check.jpg"
 
 
 if __name__ == "__main__":

@@ -592,6 +592,7 @@
       "detected": false,
       "preset": null,
       "scores": null,
+      "head_deg": null,
       "blendshapes": null,
       "crop_px": [
         387,

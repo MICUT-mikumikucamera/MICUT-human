@@ -585,6 +585,11 @@
         "angry": 0.008,
         "sad": 0.003
       },
+      "head_deg": {
+        "yaw": 8.7,
+        "pitch": 9.0,
+        "roll": 35.7
+      },
       "blendshapes": {
         "browDownLeft": 0.033,
         "browDownRight": 0.012,

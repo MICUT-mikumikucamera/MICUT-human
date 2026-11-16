@@ -330,6 +330,18 @@ def generate(user, scene, mirror=False, job_id=None, person_id=None):
             "failure": None if cands else {"code": "NO_SUPPORT", "message": "서거나 앉을 수 있는 곳을 찾지 못함"}}
 
 
+def run(out_dir, geo=None, person=None, solo=False, mirror=False, tags=None, job_id=None):
+    """pose.py 결과 폴더 → pose_candidates.json 저장. 반환 = 저장한 내용."""
+    d = Path(out_dir)
+    # 참고 인물: person 지정 > 인물 목록의 추천 인물. 추천 인물이 없으면(사람 없음·전원 대상 아님) 단독샷 후보만
+    pid = None if solo else person or json.loads((d / "people.json").read_text(encoding="utf-8"))["recommended_person_id"]
+    user = json.loads((d / "people" / f"{pid}.json").read_text(encoding="utf-8")) if pid else None
+    import scene_tags
+    result = generate(user, load_scene(geo, tags or scene_tags.tags_for(d, geo)), mirror, job_id, pid)
+    (d / "pose_candidates.json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+    return result
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("out_dir", help="pose.py 결과 폴더 (people.json, people/pN.json)")
@@ -340,14 +352,7 @@ def main():
     ap.add_argument("--tags", default="", help="장면 태그 수동 지정 (쉼표 구분, 예: sea,night)")
     ap.add_argument("--job-id")
     a = ap.parse_args()
-    d = Path(a.out_dir)
-    # 참고 인물: --person 지정 > 인물 목록의 추천 인물. 추천 인물이 없으면(사람 없음·전원 대상 아님) 단독샷 후보만
-    pid = None if a.solo else a.person or json.loads((d / "people.json").read_text(encoding="utf-8"))["recommended_person_id"]
-    user = json.loads((d / "people" / f"{pid}.json").read_text(encoding="utf-8")) if pid else None
-    import scene_tags
-    tags = [t for t in a.tags.split(",") if t] or scene_tags.tags_for(d, a.geo)
-    result = generate(user, load_scene(a.geo, tags), a.mirror, a.job_id, pid)
-    (d / "pose_candidates.json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+    result = run(a.out_dir, a.geo, a.person, a.solo, a.mirror, [t for t in a.tags.split(",") if t], a.job_id)
     for c in result["candidates"]:
         arms = {s: f"{v['id']}{v['params']}" for s, v in c["combo"].get("arms", {}).items()}
         print(f"{c['candidate_id']} {c['score']:.2f} {c['source']:6s} {c['combo']['base']['id']} {c.get('combo_ref') or ''} "

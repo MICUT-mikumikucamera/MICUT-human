@@ -3,6 +3,7 @@
 사용:
   .venv\\Scripts\\python pose.py photos\\사진.jpg            # 2D 픽셀 + MediaPipe 상대 3D
   .venv\\Scripts\\python pose.py --geo <기하 결과 폴더>       # + 바닥 기준 월드 좌표 (폴더의 image.jpg 사용)
+  .venv\\Scripts\\python pose.py photos\\사진.jpg --geo <폴더>   # 같은 사진의 원본 + 기하 결과 (손·얼굴 인식은 원본 해상도가 유리)
 산출물: out/<이름>/ 아래
   people.json(인물 목록), people/pN.json(인물별 상세), people_mask.png(픽셀값 = 인물 번호 + 1), pose_check.jpg
   pose_info.json, person_mask.png = 추천 인물 1명 (여러 명 지원 전 형식 그대로)
@@ -246,6 +247,7 @@ def process(image=None, geo=None, job_id=None, out_dir=None):
     if geo:
         geo = Path(geo)
         info = json.loads((geo / "spatial_info.json").read_text(encoding="utf-8"))
+    if geo and not image:
         img = full = Image.open(geo / "image.jpg").convert("RGB")  # 이미 세우고 1024로 줄인 사진 (원본 없음)
         s = 1.0
         K, image_info = dict(info["camera"]), info["image"]
@@ -262,6 +264,10 @@ def process(image=None, geo=None, job_id=None, out_dir=None):
         image_info = {"file": Path(image).name, "width": img.width, "height": img.height,
                       "original_size": [round(img.width / s), round(img.height / s)], "scale": round(s, 6)}
         name = Path(image).stem
+        if geo:  # 원본 사진 + 기하 결과: 손·얼굴은 원본 해상도에서 자르고, 카메라·바닥·깊이는 기하 결과를 씀
+            if [img.width, img.height] != [info["image"]["width"], info["image"]["height"]]:
+                raise ValueError(f"사진({img.width}x{img.height})과 기하 결과({info['image']['width']}x{info['image']['height']})의 크기가 다름")
+            K, plane, depth = dict(info["camera"]), info.get("ground_plane"), np.load(geo / "depth.npy")
     w, h = img.size
     out_dir = Path(out_dir) if out_dir else Path("out") / name
     out_dir.mkdir(parents=True, exist_ok=True)

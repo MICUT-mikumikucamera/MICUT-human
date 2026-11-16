@@ -33,6 +33,14 @@ curl -L -o models/face_landmarker.task https://storage.googleapis.com/mediapipe-
 ## 실행
 
 ```
+.venv\Scripts\python run_human.py --photo 사진.jpg --out out\사진 [--geo <기하 결과 폴더>]   # 한 번에: 인식 → 후보 → 확인 그림
+```
+
+종료 코드: 0 = 후보 있음(사람이 없어도 단독샷 후보로 0), 2 = 후보 없음(`NO_SUPPORT`), 1 = 그 밖의 오류. 자세한 표는 [docs/pose_json.md](docs/pose_json.md)의 "실행 방법과 종료 코드".
+
+단계별로 따로 돌릴 수도 있습니다.
+
+```
 .venv\Scripts\python pose.py 사진.jpg                        # 1) 사람 인식
 .venv\Scripts\python pose.py --geo <기하 결과 폴더>           #    + 바닥 기준 위치 (폴더의 image.jpg, spatial_info.json, depth.npy 사용)
 .venv\Scripts\python candidates.py out\사진                  # 2) 포즈 후보 (장면 정보가 없으면 바닥 서기 가정)
@@ -58,6 +66,7 @@ curl -L -o models/face_landmarker.task https://storage.googleapis.com/mediapipe-
 | `people_mask.png` | 픽셀값 = 인물 번호 + 1 (p0 = 1), 0 = 사람 아님 |
 | `pose_info.json`, `person_mask.png` | 추천 인물 1명의 결과(여러 명 지원 전 형식 그대로) |
 | `pose_candidates.json` | 미쿠 포즈 후보 |
+| `pose_candidates_check.jpg` | 확인용: 사진 옆에 후보별 막대 인형(왼쪽 정면, 오른쪽 옆모습. 주황 = 미쿠 왼팔). `preview.py out\사진`으로도 생성. 팔 프리셋 13종 기본 위치는 [docs/arm_presets.jpg](docs/arm_presets.jpg) |
 | `pose_check.jpg` | 확인용: 관절 점(초록 = 보임, 빨강 = 신뢰도 낮음), 손·얼굴 인식 영역과 결과. 분홍 = 추천 인물, 파랑 = 나머지 |
 
 종료 코드: 사람이 없으면 `pose.py`가 1(`people.json`의 `status: "no_person"`, `pose_info.json`의 `error: "no_person"`). 후보가 하나도 없으면 `candidates.py`가 1(`failure.code: "NO_SUPPORT"`).
@@ -99,7 +108,9 @@ curl -L -o photos/pub_oTweoxMKdkA.jpg "https://unsplash.com/photos/oTweoxMKdkA/d
 
 - 손목 위치를 미쿠 몸 기준 [바깥, 위, 앞]으로 바꾼 뒤, 기본 손 위치가 가장 가까운 팔 프리셋(A01~A13)을 고르고 남는 차이를 `up`·`side`·`fwd`·`reach`로 채웁니다. 허용 범위를 넘는 만큼은 `fidelity.*_arm_residual_m`에 남습니다.
 - 크기 변환: 미쿠 팔 길이 0.398m(저장 조합의 "팔 길이 초과" 기록에서 역산) ÷ 사람 팔 길이.
-- 팔 관절이 가려지면(visibility 0.5 미만) 그 팔은 A01(편하게 내리기)로 둡니다.
+- 어깨나 손목이 가려지면(visibility 0.5 미만) 그 팔은 A01(편하게 내리기)로 둡니다.
+- 팔꿈치 방향(`elbow`), 몸통 옆 기울임(`T07`), 고개(`N01`~`N03`)도 옮깁니다. 부호(+가 어느 쪽인지)는 라이브러리 설명으로 가정한 것이라 엔진에서 확인이 필요합니다.
+- 몸 치수 근사값은 `miku_body.json`에 값마다 근거와 함께 있습니다.
 - 미쿠 뼈 위치를 모르는 상태라 머리·가슴 기준점은 근사입니다. **어떤 프리셋이 골라지는지는 사진과 대조했지만 cm 단위 값은 참고용**이고, 실제 미쿠에 적용한 모습은 아직 확인하지 못했습니다(조합 적용 엔진 필요).
 
 ## pose_info.json / people/pN.json
@@ -131,7 +142,8 @@ curl -L -o photos/pub_oTweoxMKdkA.jpg "https://unsplash.com/photos/oTweoxMKdkA/d
 ## 테스트
 
 ```
-.venv\Scripts\python test_candidates.py     # 포즈 후보: 팔 프리셋 복원, 손동작·표정 대응, 장면별 기본 자세, 출력 구조
+.venv\Scripts\python test_run.py            # 한 줄 실행: 종료 코드, 출력 파일, 연속 처리 시간 (photos/mp_pose.jpg 필요)
+.venv\Scripts\python test_candidates.py     # 포즈 후보: 팔 프리셋·팔꿈치·고개·몸통 복원, 손동작·표정 대응, 장면별 기본 자세, 확인 그림
 .venv\Scripts\python test_people.py         # 여러 명: 합성한 2인 사진, 마스크 번호, 사람 없음 (photos/mp_pose.jpg 필요)
 .venv\Scripts\python test_pose_geo.py <MICUT--placement-decision 저장소>/data   # 바닥 기준 위치 계산
 .venv\Scripts\python eval.py labels.example.csv   # 라벨과 비교해 탐지율·판정 정확도 출력 (틀만 있음, 라벨 사진은 모으는 중)
@@ -141,7 +153,7 @@ curl -L -o photos/pub_oTweoxMKdkA.jpg "https://unsplash.com/photos/oTweoxMKdkA/d
 
 ## 처리 시간
 
-노트북 CPU, 1536×2048 사진 기준 실측(2026-11-16): 포즈 0.3초 + 손·얼굴 인당 0.25초 + 포즈 후보 1ms 미만. 프로그램을 새로 띄울 때 모델을 읽는 시간 약 1.2초가 처음 한 번 더 듭니다.
+노트북 CPU 실측(2026-11-17): `run_human.py` 첫 실행 약 3초(모델 읽기 포함), 같은 프로세스에서 이어서 처리하면 장당 약 0.7초(포즈 0.3초 + 손·얼굴 인당 0.25초 + 그림 저장). 서버에서는 `run_human.run()`을 함수로 불러 모델을 한 번만 읽습니다.
 
 ## 한계
 
