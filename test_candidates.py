@@ -30,7 +30,8 @@ def fake_user(arms=None, gestures=None, heart=False, face="neutral", happy=0.0, 
     sh_mid, hip_mid = (P[11] + P[12]) / 2, (P[23] + P[24]) / 2
     for side, (s, e, w) in C.ARM.items():
         a = C.LIB["arms"][(arms or {}).get(side, "A01")]
-        origin = {"shoulder": P[s], "chest": hip_mid + C.CHEST_UP * (sh_mid - hip_mid), "hips": hip_mid,
+        down = lambda key: np.array([0, (C.BODY["shoulder_y"] - C.BODY[key]) / K, 0])   # y 아래가 +
+        origin = {"shoulder": P[s], "chest": sh_mid + down("chest_anchor_y"), "hips": sh_mid + down("hips_anchor_y"),
                   "head": (P[7] + P[8]) / 2 + [0, C.HEAD_DROP, 0]}[a["anchor"]]
         o = np.array(a["offset"]) / K
         P[w] = origin + [o[0] * (1 if side == "left" else -1), -o[1], -o[2]]
@@ -141,4 +142,26 @@ u = json.loads(Path("examples/unsplash_v/pose_info.json").read_text(encoding="ut
 c = human(C.generate(u, FLOOR))[0]
 assert c["combo"]["arms"]["left"]["id"] == "A03" and c["combo"]["fingers"]["left"]["id"] == "H05", c["combo"]["arms"]
 print("5) examples/unsplash_v: 얼굴 옆 브이 →", c["combo"]["arms"]["left"])
+
+# 6) 확인 그림(preview.py): 손 위치 = 기준점 + offset, 팔 마디 길이 유지, 그림 생성
+import preview as V
+B = C.BODY
+for pid, a in C.LIB["arms"].items():
+    J = V.skeleton({"base": {"id": "B01"}, "arms": {"left": {"id": pid, "params": {}}, "right": {"id": pid, "params": {}}}})
+    for side, sg in (("left", 1), ("right", -1)):
+        sh, el, hand = J[f"{side}_arm"]
+        origin = {"shoulder": sh, "head": [0, B["head_anchor_y"], 0], "chest": [0, B["chest_anchor_y"], 0], "hips": [0, B["hips_anchor_y"], 0]}[a["anchor"]]
+        want = np.array(origin) + np.array(a["offset"]) * [sg, 1, 1]
+        assert np.allclose(hand, want, atol=1e-6), (pid, side, hand, want)          # 기본 위치는 전부 팔 길이 안
+        assert abs(np.linalg.norm(el - sh) - B["upper_arm"]) < 1e-6 and abs(np.linalg.norm(hand - el) - (B["arm_length"] - B["upper_arm"])) < 1e-6
+assert np.allclose(V.skeleton({"base": {"id": "B01"}})["left_arm"][2][0], -V.skeleton({"base": {"id": "B01"}})["right_arm"][2][0])  # 좌우 대칭
+far = V.skeleton({"base": {"id": "B01"}, "arms": {"left": {"id": "A09", "params": {"reach": 0.3, "up": 0.08}}}})["left_arm"]
+assert np.linalg.norm(far[2] - far[0]) <= B["arm_length"], "팔 길이를 넘는 목표는 당겨져야 함"
+sit, stand = V.skeleton({"base": {"id": "B05"}}), V.skeleton({"base": {"id": "B01"}})
+assert sit["seat"] is not None and sit["neck"][1] < stand["neck"][1] and sit["left_leg"][1][2] > 0   # 앉으면 몸이 내려가고 무릎이 앞으로
+assert V.arm_specs(C.LIB["combos"]["COL_HEART"]) == {"left": ("A08", {}), "right": ("A08", {})}
+assert V.arm_specs(C.LIB["combos"]["COL_CHEEK"])["right"][0] == "A05" and V.arm_specs(C.LIB["combos"]["MV05"])["left"][0] == "A12"
+for c in C.generate(fake_user({"left": "A03"}, {"left": "Victory"}), scene_from(tmp, v5))["candidates"]:
+    assert V.panel(c["combo"], V.describe(c)).size == (V.W, V.H)
+print("6) 확인 그림: 팔 프리셋 13종 손 위치·마디 길이, 팔 길이 초과 당김, 앉기, 협동 세트 팔 통과")
 print("전부 통과")

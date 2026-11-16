@@ -17,11 +17,11 @@ LIB = json.loads((HERE / "presets_v060.json").read_text(encoding="utf-8"))
 SONGS = json.loads((HERE / "song_poses.json").read_text(encoding="utf-8"))
 MAX_CANDIDATES = 5
 MIN_VIS = 0.5          # pose.py FEET_MIN_VIS와 같은 기준
-# 미쿠 팔 길이(어깨~손목). 저장 조합의 "팔 길이를 N cm 넘음" 기록 3건(MV01·MV06·MV08)에서 역산한 값이 모두 0.398
-MIKU_ARM_M = 0.398
-CHEST_UP = 0.6         # 가슴 기준점 = 엉덩이 중점에서 어깨 중점 쪽으로 이 비율 (미쿠 뼈 위치를 몰라서 근사)
+BODY = {k: v["value"] for k, v in json.loads((HERE / "miku_body.json").read_text(encoding="utf-8")).items() if isinstance(v, dict)}
+MIKU_ARM_M = BODY["arm_length"]  # 미쿠 치수는 전부 근사(miku_body.json에 값마다 근거)
 ARM_PER_TORSO = 1.1    # 사람 팔 길이(어깨~손목) ÷ 몸통 길이(어깨 중점~엉덩이 중점). 내 사진에서 편 팔 0.54~0.56 / 몸통 0.49~0.50
 NOT_OBSERVABLE = {"A02"}  # 뒤로 빼기: 손이 몸 뒤면 가려져 관측이 안 됨. 깊이 잡음으로 내린 팔이 A02로 잡혀서 따라하기에서 제외
+CONTACT_MAX_RES = 0.03  # 접촉 프리셋(A05·A07·A12)을 쓰는 조건: 조절 후 남는 차이가 이 이하(m)
 HEAD_DROP = 0.08       # 머리 기준점 = 양 귀 중점에서 이만큼(m) 아래. A07(턱 아래) 손목이 기준점보다 3.8cm 아래인 데서 추정
 DEPTH_WEIGHT = np.array([1.0, 1.0, 0.3])  # 프리셋 고를 때 앞뒤 차이는 조금만 반영. MediaPipe 깊이가 가장 부정확(내린 팔이 A02 뒤로 빼기로 잡혔음)
 HAPPY_BIG = 0.7        # 웃음 점수가 이 이상이면 E11(활짝 웃음), 아니면 E01(미소)
@@ -83,7 +83,7 @@ def body_frame(P):
     return np.array([left, up, np.cross(left, up)]), sh, hip
 
 
-def fit_arm(P, side, gesture=None):
+def fit_arm(P, side, gesture=None, elbow_ok=True):
     """사람 한쪽 팔 → 가장 가까운 팔 프리셋 + 파라미터. 반환 (preset_id, params, residual_m).
     프리셋 선택 = 조절 전 기본 손 위치가 관측과 가장 가까운 것. 조절 후 오차로 고르면 조절 범위가 넓은 프리셋
     (A10 앞으로 뻗기 등)이 얼굴 옆 브이까지 다 가져감(내 사진 실측)."""
@@ -92,11 +92,14 @@ def fit_arm(P, side, gesture=None):
     # 사람 → 미쿠 크기. 어깨 기준 프리셋 = 이 팔 길이 기준(팔이 얼마나 펴졌는지가 보존됨).
     # 머리·가슴·엉덩이 기준 프리셋 = 몸통 길이 기준(몸 어디쯤에 손이 있는지가 보존됨). MediaPipe 팔 길이는 카메라 쪽으로
     # 뻗으면 0.31~0.56m로 흔들리고 몸통은 0.49~0.54m로 안정적(내 사진 실측)이라 팔 길이 하나로 다 맞추면 얼굴 옆 손이 멀어짐
-    k_arm = MIKU_ARM_M / (np.linalg.norm(P[e] - P[s]) + np.linalg.norm(P[w] - P[e]))
     k = MIKU_ARM_M / (ARM_PER_TORSO * np.linalg.norm(sh_mid - hip_mid))
-    anchors = {"shoulder": (P[s], k_arm), "chest": (hip_mid + CHEST_UP * (sh_mid - hip_mid), k), "hips": (hip_mid, k),
+    k_arm = MIKU_ARM_M / (np.linalg.norm(P[e] - P[s]) + np.linalg.norm(P[w] - P[e])) if elbow_ok else k  # 팔꿈치가 안 보이면 팔 길이를 못 잼
+    # 가슴·엉덩이 기준점은 미쿠 몸에서 어깨 중점 아래로 얼마인지(miku_body.json)로 잡음. 팔은 어깨에 달려 있어서
+    # 손 높이는 어깨에서 재야 맞음. 사람 엉덩이 관절을 그대로 쓰면 미쿠 몸통이 팔에 비해 길어서 허리 손(A12)이 안 맞음
+    drop = lambda key: (BODY["shoulder_y"] - BODY[key]) / k * F[1]
+    anchors = {"shoulder": (P[s], k_arm), "chest": (sh_mid - drop("chest_anchor_y"), k), "hips": (sh_mid - drop("hips_anchor_y"), k),
                "head": ((P[7] + P[8]) / 2 - HEAD_DROP * F[1], k)}
-    best = None
+    ranked = []
     for pid, a in LIB["arms"].items():
         if pid in NOT_OBSERVABLE:
             continue
@@ -107,19 +110,28 @@ def fit_arm(P, side, gesture=None):
         if side == "right":
             t[0] = -t[0]                         # → [바깥, 위, 앞]
         o = np.array(a["offset"], float)
-        d = float(np.linalg.norm((t - o) * DEPTH_WEIGHT))
-        if best is None or d < best[0]:
-            best = (d, pid, a, t, o)
-    _, pid, a, t, o = best
-    rng = {c["key"]: (c["min"], c["max"]) for c in a["controls"]}
-    # reach = 목표를 (1+reach)배. 어깨 기준 프리셋의 저장 조합에서만 확인된 식이라 그때만 사용
-    r = float(np.clip(np.linalg.norm(t) / np.linalg.norm(o) - 1, *rng["reach"])) if a["anchor"] == "shoulder" else 0.0
-    keys = ("side", "up", "fwd")
-    p = np.clip(t / (1 + r) - o, [rng[q][0] for q in keys], [rng[q][1] for q in keys])
-    params = {"up": round(float(p[1]), 3), "side": round(float(p[0]), 3), "fwd": round(float(p[2]), 3)}
-    if abs(r) >= 0.005:
-        params["reach"] = round(r, 2)
-    return pid, params, float(np.linalg.norm(t - (o + p) * (1 + r)))
+        ranked.append((float(np.linalg.norm((t - o) * DEPTH_WEIGHT)), pid, a, t, o))
+    for _, pid, a, t, o in sorted(ranked, key=lambda x: x[0]):
+        rng = {c["key"]: (c["min"], c["max"]) for c in a["controls"]}
+        keys = ("side", "up", "fwd")
+        lo, hi = [rng[q][0] for q in keys], [rng[q][1] for q in keys]
+        r, p = 0.0, np.clip(t - o, lo, hi)
+        if a["anchor"] == "shoulder":
+            # reach = 목표를 (1+reach)배. 어깨 기준 프리셋의 저장 조합에서만 확인된 식이라 그때만 사용.
+            # 방향을 범위 안에서 맞춘 뒤 남은 길이 차이를 reach로 → 방향이 범위에 걸려도 팔이 펴진 정도는 관측과 같게
+            # (점프 사진: 대각선으로 쭉 편 팔이 굽은 팔로 나왔음)
+            for _ in range(3):
+                r = float(np.clip(np.linalg.norm(t) / np.linalg.norm(o + p) - 1, *rng["reach"]))
+                p = np.clip(t / (1 + r) - o, lo, hi)
+        res = float(np.linalg.norm(t - (o + p) * (1 + r)))
+        # 접촉 프리셋은 손이 정확히 그 자리에 있을 때만. 범위가 좁아서 근처 손을 억지로 끌어오면 전혀 다른 자세가 됨
+        # (가슴 앞에 모은 손이 A12 허리 얹기로 잡혔음) → 안 맞으면 다음으로 가까운 프리셋
+        if a["contact"] and res > CONTACT_MAX_RES:
+            continue
+        params = {"up": round(float(p[1]), 3), "side": round(float(p[0]), 3), "fwd": round(float(p[2]), 3)}
+        if abs(r) >= 0.005:
+            params["reach"] = round(r, 2)
+        return pid, params, res
 
 
 def is_sitting(P, vis):
@@ -144,13 +156,14 @@ def from_human(user, scene, mirror):
     observed, fidelity, preserve, names, residuals = {}, {}, [], [], []
     for side in ("left", "right"):
         h = src[side]
-        if min(vis[i] for i in ARM[h]) < MIN_VIS:
+        s_, e_, w_ = ARM[h]
+        if min(vis[s_], vis[w_]) < MIN_VIS:  # 손 위치는 어깨·손목으로 정해짐. 팔꿈치만 가려진 팔(화면 밖 팔꿈치 등)은 따라함
             upper["arms"][side] = {"id": "A01", "params": {}}
             upper["fingers"][side] = {"id": "H01", "params": {}}
             observed[f"{side}_arm"] = "default_low_visibility"
             continue
         g = hands[h]["gesture"]
-        pid, params, res = fit_arm(P, h, g)
+        pid, params, res = fit_arm(P, h, g, vis[e_] >= MIN_VIS)
         upper["arms"][side] = {"id": pid, "params": params}
         upper["fingers"][side] = {"id": FINGERS[g], "params": {}}
         observed[f"{side}_arm"] = "copied"
