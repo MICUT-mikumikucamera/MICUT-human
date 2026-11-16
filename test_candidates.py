@@ -17,7 +17,7 @@ ARM_H = C.ARM_PER_TORSO * 0.5          # 가짜 사람 팔 길이 (몸통 0.5m)
 K = C.MIKU_ARM_M / ARM_H
 
 
-def fake_user(arms=None, gestures=None, heart=False, face="neutral", happy=0.0, sit=False, elbow_deg=0):
+def fake_user(arms=None, gestures=None, heart=False, face="neutral", happy=0.0, sit=False, elbow_deg=0, head_deg=None, lean_deg=0):
     """카메라를 보는 가짜 사람. MediaPipe 좌표(x 오른쪽, y 아래, z 멀어짐), 엉덩이 중점 원점.
     arms = {"left": 프리셋 ID, ...}: 그 프리셋 기본 위치에 손목을 둠. 없으면 A01."""
     P = np.zeros((33, 3))
@@ -43,9 +43,11 @@ def fake_user(arms=None, gestures=None, heart=False, face="neutral", happy=0.0, 
         n = to_mp(u * np.cos(th) + np.cross(vh, u) * np.sin(th))
         P[e] = P[s] + d / 2 + n * np.sqrt((ARM_H / 2) ** 2 - (np.linalg.norm(d) / 2) ** 2)
     g = gestures or {}
+    t = np.radians(lean_deg)   # 화면에서 오른쪽(= 사람 왼쪽)으로 몸 전체를 기울임. 엉덩이 중점 중심
+    P = P @ np.array([[np.cos(t), np.sin(t), 0], [-np.sin(t), np.cos(t), 0], [0, 0, 1]])
     return {"joints": [{"mp_world": p.tolist(), "visibility": 1.0} for p in P],
             "hands": {"left": {"gesture": g.get("left")}, "right": {"gesture": g.get("right")}, "two_hand_heart": heart},
-            "face": {"preset": face, "scores": {"happy": happy}}}
+            "face": {"preset": face, "scores": {"happy": happy}, "head_deg": head_deg}}
 
 
 def human(result):
@@ -114,7 +116,16 @@ r = C.generate(fake_user({"left": "A08", "right": "A08"}, heart=True, face="surp
 c = human(r)[0]
 assert c["combo"]["coop"]["id"] == "C01" and "arms" not in c["combo"] and c["combo"]["expression"]["id"] == "E06"
 assert [x["combo_ref"] for x in r["candidates"] if x["source"] == "preset"][:2] == ["COL_HEART", "COL_HALF"]
-print("2) 브이·손바닥·양손 하트·표정 대응 통과")
+# 몸통 기울임·고개
+c = human(C.generate(fake_user({"left": "A03"}, lean_deg=12, head_deg={"yaw": 20, "pitch": -10, "roll": 30}), FLOOR))[0]["combo"]
+assert c["torso"] == {"T07": 12} and c["head"] == {"N01": 20, "N02": 18, "N03": -10}, (c.get("torso"), c.get("head"))
+assert c["arms"]["left"]["id"] == "A03" and abs(c["arms"]["left"]["params"]["up"]) < 0.002, "몸이 기울어도 팔은 몸 기준으로 같아야 함"
+c = human(C.generate(fake_user(lean_deg=12, head_deg={"yaw": 20, "pitch": -10, "roll": 30}), FLOOR, mirror=True))[0]["combo"]
+assert c["torso"] == {"T07": -12} and c["head"] == {"N01": -20, "N02": -18, "N03": -10}
+c = human(C.generate(fake_user(lean_deg=3, head_deg={"yaw": 60, "pitch": 2, "roll": -50}), FLOOR))[0]["combo"]
+assert "torso" not in c and c["head"] == {"N01": 35, "N02": -22}, c.get("head")      # 작은 각도는 생략, 큰 각도는 범위에서 자름
+assert "head" not in human(C.generate(fake_user(), FLOOR))[0]["combo"]
+print("2) 브이·손바닥·양손 하트·표정·몸통 기울임·고개 대응 통과")
 
 # 3) 장면
 def scene_from(tmp, info):

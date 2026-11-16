@@ -198,8 +198,9 @@ def hands_and_face(full, s, uv, vis):
     for side in ("left", "right"):
         hands[side].pop("_px")
 
-    face = {"detected": False, "preset": None, "scores": None, "blendshapes": None, "crop_px": None}
-    opts = v.FaceLandmarkerOptions(base_options=base(model_asset_path=str(FACE_MODEL)), output_face_blendshapes=True)
+    face = {"detected": False, "preset": None, "scores": None, "head_deg": None, "blendshapes": None, "crop_px": None}
+    opts = v.FaceLandmarkerOptions(base_options=base(model_asset_path=str(FACE_MODEL)), output_face_blendshapes=True,
+                                   output_facial_transformation_matrixes=True)
     if vis[0] >= FEET_MIN_VIS:
         size = max(3 * np.linalg.norm(uv[7] - uv[8]), 3 * np.linalg.norm(uv[0] - (uv[L_SH] + uv[R_SH]) / 2), 64)
         a, face["crop_px"] = crop(full, uv[0], size, s)
@@ -215,6 +216,12 @@ def hands_and_face(full, s, uv, vis):
                       "angry": avg("browDownLeft", "browDownRight") * (1 - avg("mouthSmileLeft", "mouthSmileRight")),
                       "sad": avg("mouthFrownLeft", "mouthFrownRight")}
             best = max(scores, key=scores.get)
+            # 고개 방향(카메라 기준, 도). 얼굴 변환 행렬의 축: x 화면 오른쪽, y 위, z 카메라 쪽
+            R = np.array(r.facial_transformation_matrixes[0])[:3, :3]
+            fwd, top = R @ [0, 0, 1.0], R @ [0, 1.0, 0]
+            face["head_deg"] = {"yaw": round(float(np.degrees(np.arctan2(fwd[0], fwd[2]))), 1),      # + = 화면 오른쪽으로 돌림
+                                "pitch": round(float(np.degrees(np.arcsin(np.clip(fwd[1], -1, 1)))), 1),  # + = 위로 듦
+                                "roll": round(float(np.degrees(np.arctan2(top[0], top[1]))), 1)}       # + = 정수리가 화면 오른쪽으로 기움
             face.update(detected=True, preset=best if scores[best] >= EXPR_MIN else "neutral",
                         scores={k: round(s, 3) for k, s in scores.items()},
                         blendshapes={k: round(s, 3) for k, s in b.items() if k != "_neutral"})

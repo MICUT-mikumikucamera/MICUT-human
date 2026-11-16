@@ -21,6 +21,7 @@ BODY = {k: v["value"] for k, v in json.loads((HERE / "miku_body.json").read_text
 MIKU_ARM_M = BODY["arm_length"]  # 미쿠 치수는 전부 근사(miku_body.json에 값마다 근거)
 ARM_PER_TORSO = 1.1    # 사람 팔 길이(어깨~손목) ÷ 몸통 길이(어깨 중점~엉덩이 중점). 내 사진에서 편 팔 0.54~0.56 / 몸통 0.49~0.50
 NOT_OBSERVABLE = {"A02"}  # 뒤로 빼기: 손이 몸 뒤면 가려져 관측이 안 됨. 깊이 잡음으로 내린 팔이 A02로 잡혀서 따라하기에서 제외
+ANGLE_MIN_DEG = 5        # 몸통·고개 각도가 이보다 작으면 안 옮김(측정 잡음)
 ELBOW_MIN_BEND = 0.03   # 팔꿈치가 어깨–손 직선에서 이만큼(m, 미쿠 크기)도 안 벗어나면 편 팔 → 팔꿈치 방향을 정할 수 없음
 CONTACT_MAX_RES = 0.03  # 접촉 프리셋(A05·A07·A12)을 쓰는 조건: 조절 후 남는 차이가 이 이하(m)
 HEAD_DROP = 0.08       # 머리 기준점 = 양 귀 중점에서 이만큼(m) 아래. A07(턱 아래) 손목이 기준점보다 3.8cm 아래인 데서 추정
@@ -163,6 +164,11 @@ def is_sitting(P, vis):
     return bool(knee(23, 25, 27) < SIT_KNEE_DEG and knee(24, 26, 28) < SIT_KNEE_DEG)
 
 
+def limits(part, pid):
+    c = LIB[part][pid]["control"]
+    return c["min"], c["max"]
+
+
 def from_human(user, scene, mirror):
     """사람 따라하기 후보: 상체(팔·손·표정)는 관측, 큰 자세(하체)는 장면."""
     if user is None:
@@ -204,6 +210,22 @@ def from_human(user, scene, mirror):
     if "wrists" in upper and not upper["wrists"]:
         del upper["wrists"]
 
+    # 몸통 옆 기울임(T07)·고개(N01~N03). 화면에서 보이는 모습 기준(미쿠가 카메라를 본다고 가정): 화면 오른쪽 = 미쿠 왼쪽 = +.
+    # 몸통 앞뒤 숙임(T06)은 MediaPipe 깊이에 좌우돼서 안 옮김. 부호(+ = 왼쪽, N03 + = 위)는 라이브러리 dirs 순서로 가정
+    posture = {}
+    up = body_frame(P)[0][1]
+    lean = float(np.degrees(np.arctan2(up[0], -up[1]))) * (-1 if mirror else 1)
+    lean = float(np.clip(lean, *limits("torso", "T07"))) if abs(lean) >= ANGLE_MIN_DEG else 0.0
+    if lean:
+        posture["torso"] = {"T07": int(round(lean))}
+    hd = face.get("head_deg")
+    if hd:
+        m = -1 if mirror else 1
+        head = {"N01": hd["yaw"] * m, "N02": hd["roll"] * m - lean, "N03": hd["pitch"]}   # 고개 기울임은 몸통 기울임을 뺀 나머지
+        head = {k: int(round(float(np.clip(v, *limits("head", k))))) for k, v in head.items() if abs(v) >= ANGLE_MIN_DEG}
+        if head:
+            posture["head"] = head
+
     happy = (face.get("scores") or {}).get("happy", 0)
     expr = ("E11" if happy >= HAPPY_BIG else "E01") if face["preset"] == "happy" else EXPRESSION.get(face["preset"], "E00")
     sitting = is_sitting(P, vis)
@@ -214,7 +236,7 @@ def from_human(user, scene, mirror):
     for bid, req in bases_for(scene):
         seated = bid != "B01"
         base_name = LIB["bases"][bid]["name"]
-        combo = {"schema": "micut-pose-combo/0.6", "base": {"id": bid, "params": {}}, **upper,
+        combo = {"schema": "micut-pose-combo/0.6", "base": {"id": bid, "params": {}}, **posture, **upper,
                  "gaze": {"target": "camera"}, "expression": {"id": expr},
                  "meta": {"id": "", "name": "따라하기: " + (", ".join(names) or "팔 자세") + (f" + {base_name}" if seated else "")}}
         out.append({"source": "human", "combo": combo, "requires": req, "mirror": mirror, "observed": observed,

@@ -70,6 +70,17 @@ def skeleton(combo):
         th = np.radians(prm.get("elbow", 0)) * sign
         u = u * np.cos(th) + np.cross(vh, u) * np.sin(th)
         J[f"{side}_arm"] = [sh, sh + vh * along + u * np.sqrt(max(up ** 2 - along ** 2, 0)), sh + v]
+    # 몸통 옆 기울임(T07, + = 미쿠 왼쪽): 골반을 중심으로 상체 전체를 돌림. 팔은 가슴 기준이라 같이 돎
+    t7 = np.radians(combo.get("torso", {}).get("T07", 0))
+    rot = lambda p: J["pelvis"] + np.array([[np.cos(t7), np.sin(t7), 0], [-np.sin(t7), np.cos(t7), 0], [0, 0, 1]]) @ (p - J["pelvis"])
+    J["neck"], J["head"] = rot(J["neck"]), rot(J["head"])
+    for side in ("left", "right"):
+        J[f"{side}_arm"] = [rot(p) for p in J[f"{side}_arm"]]
+    # 고개: 정면 그림에 정수리 방향 선(N02 + 몸통 기울임)과 코 점(N01 좌우, N03 상하)으로 표시
+    n = combo.get("head", {})
+    roll, r = t7 + np.radians(n.get("N02", 0)), BODY["head_radius"]
+    J["crown"] = J["head"] + r * 1.25 * np.array([np.sin(roll), np.cos(roll), 0])
+    J["nose"] = J["head"] + r * np.array([np.sin(np.radians(n.get("N01", 0))), np.sin(np.radians(n.get("N03", 0))) - 0.15, 0])
     return J
 
 
@@ -88,6 +99,10 @@ def panel(combo, lines):
         hx, hy = px(J["head"], cx, ax)
         r = BODY["head_radius"] * PX
         dr.ellipse([hx - r, hy - r, hx + r, hy + r], outline=BODY_C, width=3)
+        if ax == 0:
+            dr.line([px(J["head"], cx, ax), px(J["crown"], cx, ax)], fill=BODY_C, width=2)
+            nx, ny = px(J["nose"], cx, ax)
+            dr.ellipse([nx - 3, ny - 3, nx + 3, ny + 3], fill=BODY_C)
         for side, col in (("right", RIGHT_C), ("left", LEFT_C)):   # 왼팔을 나중에(위에) 그림
             dr.line([px(p, cx, ax) for p in J[f"{side}_leg"]], fill=BODY_C, width=4)
             pts = [px(p, cx, ax) for p in J[f"{side}_arm"]]
@@ -107,7 +122,7 @@ def describe(c):
     return [f"{c['candidate_id']}  {c['score']:.2f}  {c['source']}  {c.get('combo_ref') or ''}",
             combo["meta"].get("name", ""),
             f"L {arms['left'][0]}/{hand('left')}  R {arms['right'][0]}/{hand('right')}  {combo.get('coop', {}).get('id', '')}",
-            f"{combo['base']['id']}  {combo['expression']['id']}"]
+            f"{combo['base']['id']}  {combo['expression']['id']}  {combo.get('torso', '')} {combo.get('head', '')}".replace("'", "")]
 
 
 def sheet(panels, cols=None):
