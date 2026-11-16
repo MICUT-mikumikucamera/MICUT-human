@@ -21,6 +21,7 @@ BODY = {k: v["value"] for k, v in json.loads((HERE / "miku_body.json").read_text
 MIKU_ARM_M = BODY["arm_length"]  # 미쿠 치수는 전부 근사(miku_body.json에 값마다 근거)
 ARM_PER_TORSO = 1.1    # 사람 팔 길이(어깨~손목) ÷ 몸통 길이(어깨 중점~엉덩이 중점). 내 사진에서 편 팔 0.54~0.56 / 몸통 0.49~0.50
 NOT_OBSERVABLE = {"A02"}  # 뒤로 빼기: 손이 몸 뒤면 가려져 관측이 안 됨. 깊이 잡음으로 내린 팔이 A02로 잡혀서 따라하기에서 제외
+ELBOW_MIN_BEND = 0.03   # 팔꿈치가 어깨–손 직선에서 이만큼(m, 미쿠 크기)도 안 벗어나면 편 팔 → 팔꿈치 방향을 정할 수 없음
 CONTACT_MAX_RES = 0.03  # 접촉 프리셋(A05·A07·A12)을 쓰는 조건: 조절 후 남는 차이가 이 이하(m)
 HEAD_DROP = 0.08       # 머리 기준점 = 양 귀 중점에서 이만큼(m) 아래. A07(턱 아래) 손목이 기준점보다 3.8cm 아래인 데서 추정
 DEPTH_WEIGHT = np.array([1.0, 1.0, 0.3])  # 프리셋 고를 때 앞뒤 차이는 조금만 반영. MediaPipe 깊이가 가장 부정확(내린 팔이 A02 뒤로 빼기로 잡혔음)
@@ -83,6 +84,16 @@ def body_frame(P):
     return np.array([left, up, np.cross(left, up)]), sh, hip
 
 
+def elbow_axis(v, pole, out=1):
+    """팔꿈치 방향 계산의 공통 부분(candidates·preview가 같이 씀). v = 어깨→손, pole = 프리셋의 팔꿈치 기본 방향.
+    반환: (v 단위벡터, v에 수직인 기본 팔꿈치 방향, 부호). elbow 파라미터 = 기본 방향에서 v 둘레로 돈 각도이고,
+    + = 바깥/위쪽(라이브러리 설명 '바깥/위 ↔ 안쪽/아래')으로 가정. out = 바깥이 +x면 1, -x면 -1."""
+    vh = v / np.linalg.norm(v)
+    u = pole - (pole @ vh) * vh
+    u /= np.linalg.norm(u) + 1e-12
+    return vh, u, (1.0 if np.cross(vh, u) @ [out, 1, 0] >= 0 else -1.0)
+
+
 def fit_arm(P, side, gesture=None, elbow_ok=True):
     """사람 한쪽 팔 → 가장 가까운 팔 프리셋 + 파라미터. 반환 (preset_id, params, residual_m).
     프리셋 선택 = 조절 전 기본 손 위치가 관측과 가장 가까운 것. 조절 후 오차로 고르면 조절 범위가 넓은 프리셋
@@ -131,6 +142,15 @@ def fit_arm(P, side, gesture=None, elbow_ok=True):
         params = {"up": round(float(p[1]), 3), "side": round(float(p[0]), 3), "fwd": round(float(p[2]), 3)}
         if abs(r) >= 0.005:
             params["reach"] = round(r, 2)
+        if elbow_ok:
+            # 팔꿈치 방향: 관측 팔꿈치가 프리셋 기본 방향에서 어깨→손 축 둘레로 얼마나 돌았는지
+            flip = [-1, 1, 1] if side == "right" else [1, 1, 1]
+            vh, u, sign = elbow_axis(F @ (P[w] - P[s]) * flip, np.array(a["pole"], float))
+            el = F @ (P[e] - P[s]) * flip
+            el = el - (el @ vh) * vh
+            if np.linalg.norm(el) * k_arm >= ELBOW_MIN_BEND:
+                deg = np.degrees(np.arctan2(np.cross(vh, u) @ el, u @ el)) * sign
+                params["elbow"] = int(round(float(np.clip(deg, *rng["elbow"]))))
         return pid, params, res
 
 

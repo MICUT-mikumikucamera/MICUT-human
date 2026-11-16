@@ -12,7 +12,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-from candidates import BODY, LIB
+from candidates import BODY, LIB, elbow_axis
 
 W, H, PX = 300, 380, 170.0          # 그림 한 칸 크기, 1m당 픽셀
 FRONT_X, SIDE_X, FLOOR_Y = 95, 222, 350
@@ -66,9 +66,10 @@ def skeleton(combo):
             v, d = v / d * BODY["arm_length"] * 0.999, BODY["arm_length"] * 0.999
         up, fore = BODY["upper_arm"], BODY["arm_length"] - BODY["upper_arm"]
         along = (up ** 2 - fore ** 2 + d ** 2) / (2 * d)
-        pole = np.array(a["pole"], float) * [sg, 1, 1]            # 팔꿈치가 향하는 쪽
-        pole = pole - (pole @ v) / d ** 2 * v
-        J[f"{side}_arm"] = [sh, sh + v / d * along + pole / (np.linalg.norm(pole) + 1e-9) * np.sqrt(max(up ** 2 - along ** 2, 0)), sh + v]
+        vh, u, sign = elbow_axis(v, np.array(a["pole"], float) * [sg, 1, 1], sg)   # 팔꿈치 기본 방향 + elbow 각도만큼 회전
+        th = np.radians(prm.get("elbow", 0)) * sign
+        u = u * np.cos(th) + np.cross(vh, u) * np.sin(th)
+        J[f"{side}_arm"] = [sh, sh + vh * along + u * np.sqrt(max(up ** 2 - along ** 2, 0)), sh + v]
     return J
 
 

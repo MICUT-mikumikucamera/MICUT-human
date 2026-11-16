@@ -17,7 +17,7 @@ ARM_H = C.ARM_PER_TORSO * 0.5          # 가짜 사람 팔 길이 (몸통 0.5m)
 K = C.MIKU_ARM_M / ARM_H
 
 
-def fake_user(arms=None, gestures=None, heart=False, face="neutral", happy=0.0, sit=False):
+def fake_user(arms=None, gestures=None, heart=False, face="neutral", happy=0.0, sit=False, elbow_deg=0):
     """카메라를 보는 가짜 사람. MediaPipe 좌표(x 오른쪽, y 아래, z 멀어짐), 엉덩이 중점 원점.
     arms = {"left": 프리셋 ID, ...}: 그 프리셋 기본 위치에 손목을 둠. 없으면 A01."""
     P = np.zeros((33, 3))
@@ -35,8 +35,12 @@ def fake_user(arms=None, gestures=None, heart=False, face="neutral", happy=0.0, 
                   "head": (P[7] + P[8]) / 2 + [0, C.HEAD_DROP, 0]}[a["anchor"]]
         o = np.array(a["offset"]) / K
         P[w] = origin + [o[0] * (1 if side == "left" else -1), -o[1], -o[2]]
-        d = P[w] - P[s]                                   # 팔꿈치: 팔 길이 합이 ARM_H가 되는 점
-        n = np.cross(d, [0, 0, 1.0]); n /= np.linalg.norm(n)
+        # 팔꿈치: 팔 길이 합이 ARM_H가 되는 점. 프리셋 기본 방향(pole)에서 elbow_deg만큼 돌림
+        to_mp = lambda v: np.array([v[0] * (1 if side == "left" else -1), -v[1], -v[2]])   # 미쿠 [바깥, 위, 앞] → MediaPipe 축
+        d = P[w] - P[s]
+        vh, u, sign = C.elbow_axis(to_mp(d), np.array(a["pole"], float))                  # 바깥 기준 좌표에서 계산(to_mp는 자기 역변환)
+        th = np.radians(elbow_deg) * sign
+        n = to_mp(u * np.cos(th) + np.cross(vh, u) * np.sin(th))
         P[e] = P[s] + d / 2 + n * np.sqrt((ARM_H / 2) ** 2 - (np.linalg.norm(d) / 2) ** 2)
     g = gestures or {}
     return {"joints": [{"mp_world": p.tolist(), "visibility": 1.0} for p in P],
@@ -63,6 +67,24 @@ for pid in C.LIB["arms"]:
             assert c["fidelity"][f"{side}_arm_residual_m"] < 0.002 and c["mirror"] is mirror
             assert c["combo"]["arms"][other]["id"] == "A01"
 print("1) 팔 프리셋 12종 × 좌우 × 거울: 기본 위치 복원 통과")
+
+# 팔꿈치 방향 복원 + 그림에서 같은 쪽으로 도는지
+import preview as V
+for pid in ("A03", "A08", "A11", "A01"):
+    for side in ("left", "right"):
+        for deg in (-30, 30):
+            u = fake_user({side: pid}, elbow_deg=deg)
+            arm = human(C.generate(u, FLOOR))[0]["combo"]["arms"][side]
+            assert arm["id"] == pid and abs(arm["params"]["elbow"] - deg) <= 1, (pid, side, deg, arm)
+            # 사람 팔꿈치와 그림 팔꿈치가 어깨 기준 같은 방향인지 (미쿠 좌표로 비교)
+            P = np.array([j["mp_world"] for j in u["joints"]]); s_, e_, _w = C.ARM[side]
+            want = (P[e_] - P[s_]) * [1, -1, -1]
+            sh, el, _h = V.skeleton({"base": {"id": "B01"}, "arms": {side: arm}})[f"{side}_arm"]
+            cos = want @ (el - sh) / (np.linalg.norm(want) * np.linalg.norm(el - sh))
+            assert cos > 0.99, (pid, side, deg, cos)
+up, down = (V.skeleton({"base": {"id": "B01"}, "arms": {"left": {"id": "A03", "params": {"elbow": d}}}})["left_arm"][1] for d in (40, -40))
+assert up[0] + up[1] > down[0] + down[1], "elbow + 는 팔꿈치가 바깥/위로"
+print("   팔꿈치 방향 ±30° 복원, 그림 팔꿈치 방향 일치 통과")
 
 # 범위 밖 손 위치: 파라미터가 허용 범위 안에서 잘리고 남은 차이가 fidelity에 기록
 u = fake_user({"left": "A03"})
@@ -144,7 +166,6 @@ assert c["combo"]["arms"]["left"]["id"] == "A03" and c["combo"]["fingers"]["left
 print("5) examples/unsplash_v: 얼굴 옆 브이 →", c["combo"]["arms"]["left"])
 
 # 6) 확인 그림(preview.py): 손 위치 = 기준점 + offset, 팔 마디 길이 유지, 그림 생성
-import preview as V
 B = C.BODY
 for pid, a in C.LIB["arms"].items():
     J = V.skeleton({"base": {"id": "B01"}, "arms": {"left": {"id": pid, "params": {}}, "right": {"id": pid, "params": {}}}})
