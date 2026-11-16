@@ -8,6 +8,7 @@
   pose_info.json, person_mask.png = 추천 인물 1명 (여러 명 지원 전 형식 그대로)
 """
 import argparse, json
+from contextlib import contextmanager
 from pathlib import Path
 
 import numpy as np
@@ -93,13 +94,24 @@ def to_world(joints_mp, uv, K, plane, depth):
 
 # ---------- 포즈 ----------
 
+_MODELS = {}
+
+
+@contextmanager
+def model(key, create):
+    """인식 모델을 처음 쓸 때 한 번만 읽고 재사용(여러 명·여러 장·서버 상주용, 읽는 데 약 1초). 프로세스가 끝날 때까지 안 닫음."""
+    if key not in _MODELS:
+        _MODELS[key] = create()
+    yield _MODELS[key]
+
+
 def detect(img):
     import mediapipe as mp
     v = mp.tasks.vision
     opts = v.PoseLandmarkerOptions(base_options=mp.tasks.BaseOptions(model_asset_path=str(MODEL)),
                                    running_mode=v.RunningMode.IMAGE, num_poses=MAX_PEOPLE,
                                    output_segmentation_masks=True)
-    with v.PoseLandmarker.create_from_options(opts) as lm:
+    with model("pose", lambda: v.PoseLandmarker.create_from_options(opts)) as lm:
         r = lm.detect(mp.Image(image_format=mp.ImageFormat.SRGB, data=np.asarray(img)))
         # 마스크는 landmarker 메모리를 가리킴 → 닫히기 전에 복사 (안 하면 segfault)
         return [(l, wl, m.numpy_view().squeeze().copy())
@@ -160,7 +172,7 @@ def hands_and_face(full, s, uv, vis):
 
     hands = {}
     opts = v.GestureRecognizerOptions(base_options=base(model_asset_path=str(GESTURE_MODEL)), num_hands=2)
-    with v.GestureRecognizer.create_from_options(opts) as rec:
+    with model("hand", lambda: v.GestureRecognizer.create_from_options(opts)) as rec:
         for side, (w, i, p, sh, el) in HANDS.items():
             hand = {"detected": False, "gesture": None, "mp_gesture": None, "fingers": None,
                     "raised": bool(uv[w, 1] < uv[sh, 1]),  # 손목이 같은 쪽 어깨보다 위 = 손들기
@@ -204,7 +216,7 @@ def hands_and_face(full, s, uv, vis):
     if vis[0] >= FEET_MIN_VIS:
         size = max(3 * np.linalg.norm(uv[7] - uv[8]), 3 * np.linalg.norm(uv[0] - (uv[L_SH] + uv[R_SH]) / 2), 64)
         a, face["crop_px"] = crop(full, uv[0], size, s)
-        with v.FaceLandmarker.create_from_options(opts) as fl:
+        with model("face", lambda: v.FaceLandmarker.create_from_options(opts)) as fl:
             r = fl.detect(to_mp(a))
         if r.face_blendshapes:
             b = {c.category_name: c.score for c in r.face_blendshapes[0]}
@@ -228,18 +240,11 @@ def hands_and_face(full, s, uv, vis):
     return hands, face
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("image", nargs="?")
-    ap.add_argument("--geo", help="micut-depth 결과 폴더 (image.jpg, spatial_info.json, depth.npy)")
-    ap.add_argument("--job-id", help="BE 작업 ID (people.json에 그대로 기록)")
-    args = ap.parse_args()
-    if not args.image and not args.geo:
-        ap.error("사진 경로 또는 --geo 폴더 필요")
-
+def process(image=None, geo=None, job_id=None, out_dir=None):
+    """사진 1장 인식 → 결과 파일 저장. 반환 (people.json 내용, 결과 폴더). 사람이 없어도 예외 없이 status로 알림."""
     plane = depth = None
-    if args.geo:
-        geo = Path(args.geo)
+    if geo:
+        geo = Path(geo)
         info = json.loads((geo / "spatial_info.json").read_text(encoding="utf-8"))
         img = full = Image.open(geo / "image.jpg").convert("RGB")  # 이미 세우고 1024로 줄인 사진 (원본 없음)
         s = 1.0
@@ -247,25 +252,25 @@ def main():
         plane, depth = info.get("ground_plane"), np.load(geo / "depth.npy")
         name = geo.name
     else:
-        src = Image.open(args.image)
+        src = Image.open(image)
         exif = src.getexif()
         full = ImageOps.exif_transpose(src).convert("RGB")  # 회전 먼저 (micut-depth 주의.md 1번)
         K_full = intrinsics(exif, *full.size)
         s = WORK_LONG_SIDE / max(full.size)
         img = full.resize((round(full.width * s), round(full.height * s)), Image.LANCZOS)
         K = {k: (v * s if k in ("fx", "fy", "cx", "cy") else v) for k, v in K_full.items()}
-        image_info = {"file": Path(args.image).name, "width": img.width, "height": img.height,
+        image_info = {"file": Path(image).name, "width": img.width, "height": img.height,
                       "original_size": [round(img.width / s), round(img.height / s)], "scale": round(s, 6)}
-        name = Path(args.image).stem
+        name = Path(image).stem
     w, h = img.size
-    out_dir = Path("out") / name
+    out_dir = Path(out_dir) if out_dir else Path("out") / name
     out_dir.mkdir(parents=True, exist_ok=True)
 
     result = {"image": image_info,
               "camera": {k: (round(v, 3) if isinstance(v, float) else v) for k, v in K.items()}}
     dump = lambda name, obj: (out_dir / name).write_text(json.dumps(obj, ensure_ascii=False, indent=2), encoding="utf-8")
     ow, oh = image_info.get("original_size", [w, h])
-    listing = {"schema_version": "micut.people/0.1", "job_id": args.job_id, "image": {"width": ow, "height": oh},
+    listing = {"schema_version": "micut.people/0.1", "job_id": job_id, "image": {"width": ow, "height": oh},
                "status": "ok", "people": [], "recommended_person_id": None,
                "policy": {"min_height_ratio": MIN_HEIGHT_RATIO, "min_joint_visibility": FEET_MIN_VIS}}
     try:
@@ -276,8 +281,10 @@ def main():
     if not dets:
         result.update(user=None, error="no_person")
         dump("pose_info.json", result)
-        dump("people.json", {**listing, "status": "no_person"})
-        raise SystemExit("사람 탐지 안 됨 → pose_info.json에 error 기록")
+        listing["status"] = "no_person"
+        dump("people.json", listing)
+        print(f"저장: {out_dir}  사람 탐지 안 됨 (people.json status no_person, pose_info.json error)")
+        return listing, out_dir
 
     people = []
     for lms, wlms, mask in dets:
@@ -380,6 +387,20 @@ def main():
               f"heart={hf['two_hand_heart']}  face={u['face']['preset']}")
     chk.save(out_dir / "pose_check.jpg", quality=90)
     print(f"저장: {out_dir}  사람 {len(people)}명 (* = 추천 인물)")
+    return listing, out_dir
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("image", nargs="?")
+    ap.add_argument("--geo", help="micut-depth 결과 폴더 (image.jpg, spatial_info.json, depth.npy)")
+    ap.add_argument("--job-id", help="BE 작업 ID (people.json에 그대로 기록)")
+    args = ap.parse_args()
+    if not args.image and not args.geo:
+        ap.error("사진 경로 또는 --geo 폴더 필요")
+    listing, _ = process(args.image, args.geo, args.job_id)
+    if listing["status"] != "ok":
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":
