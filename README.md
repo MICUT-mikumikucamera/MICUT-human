@@ -146,10 +146,21 @@ curl -L -o photos/pub_oTweoxMKdkA.jpg "https://unsplash.com/photos/oTweoxMKdkA/d
 .venv\Scripts\python test_candidates.py     # 포즈 후보: 팔 프리셋·팔꿈치·고개·몸통 복원, 손동작·표정 대응, 장면별 기본 자세, 확인 그림
 .venv\Scripts\python test_people.py         # 여러 명: 합성한 2인 사진, 마스크 번호, 사람 없음 (photos/mp_pose.jpg 필요)
 .venv\Scripts\python test_pose_geo.py <MICUT--placement-decision 저장소>/data   # 바닥 기준 위치 계산
-.venv\Scripts\python eval.py labels.example.csv   # 라벨과 비교해 탐지율·판정 정확도 출력 (틀만 있음, 라벨 사진은 모으는 중)
+.venv\Scripts\python eval.py labels.public.csv --split test   # 라벨과 비교해 탐지율·판정 정확도 출력 (사진은 docs/photo_sources.md의 URL에서 받음)
 ```
 
 - `test_pose_geo.py`: sample1 기하 결과의 바닥 점 2000개를 depth.npy 결과와 비교했을 때 차이 중앙값 1.3cm. 위치·방향을 알고 있는 가짜 사람도 복원합니다.
+
+## 확인된 수준
+
+공개 사진 30장을 조절용 20 / 시험용 10으로 나눠, 시험용은 규칙을 다 고친 뒤 한 번만 채점했습니다(2026-11-17). 사진 수가 적어 대략적인 수준입니다. 자세한 표는 [docs/candidate_review.md](docs/candidate_review.md).
+
+| 항목 | 시험용 10장 결과 |
+| --- | --- |
+| 따라하기 후보의 팔이 사진과 닮음(확인 그림으로 눈 판정) | 16개 중 13개 |
+| 사람 탐지 | 사람 있는 사진 7/7, 사람 수 일치 8/9, 사람 없는 사진 오탐 0/2 |
+| 손동작(찾은 손 중) | 3/5 |
+| 표정(찾은 얼굴 중) | 5/5 |
 
 ## 처리 시간
 
@@ -161,7 +172,8 @@ curl -L -o photos/pub_oTweoxMKdkA.jpg "https://unsplash.com/photos/oTweoxMKdkA/d
 - **프리셋 라이브러리는 노션 스냅샷을 옮긴 것**(`presets_v060.json`)입니다. 원본 파일을 받으면 교체합니다.
 - **바닥 기준 위치는 계산식 검증까지만 했습니다.** 사람이 찍힌 사진의 기하 결과가 아직 없습니다.
 - **사람이 화면에 작게 찍히거나 가려지면 사람을 찾지 못합니다.** 여러 명일 때도 작은 사람(뒤 배경 행인 등)은 대부분 목록에 안 나옵니다. 손이 작으면 손동작도 인식되지 않습니다.
-- 여러 명 인식은 사람을 이어 붙인 합성 사진으로만 확인했습니다. 실제 여러 명 사진, 붙어 선 사람은 미확인입니다.
+- **붙어 선 사람은 한 명을 놓치는 일이 잦습니다.** 공개 여러 명 사진 5장 중 3장에서 한 명씩 빠졌습니다. 같은 사람이 두 번 잡히는 경우는 걸러냅니다.
+- 손동작이 없는 손(물건 든 손, 맞잡은 손)을 브이·주먹·손바닥으로 잘못 보는 경우가 있습니다(공개 사진 27장 중 4건).
 - 팔 깊이(앞뒤)는 MediaPipe 추정이 부정확해서 프리셋을 고를 때 조금만 반영합니다. 몸 뒤로 뺀 팔(A02)은 따라하지 않습니다.
 - 손을 특이한 각도로 들면(예: 엄지를 옆으로 뻗은 V) 손가락 위치 자체가 틀리게 잡혀 판정에 실패합니다.
 - 주먹(`Closed_Fist`)은 엄지까지 접혀 있다고 판정될 때만 나옵니다. 주먹 쥔 엄지가 펴진 것으로 잡히는 경우가 많아 놓치기 쉽습니다.
