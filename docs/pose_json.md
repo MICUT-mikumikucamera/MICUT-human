@@ -93,12 +93,15 @@
   },
   "scene": {
     "source": "geometry.v5",
-    "tags": []
+    "tags": [
+      "seat"
+    ]
   },
   "candidates": [
     {
       "candidate_id": "c0",
       "source": "human",
+      "relation": "same",
       "combo": {
         "schema": "micut-pose-combo/0.6",
         "base": {
@@ -184,6 +187,7 @@
     {
       "candidate_id": "c1",
       "source": "human",
+      "relation": "same",
       "combo": {
         "schema": "micut-pose-combo/0.6",
         "base": {
@@ -277,6 +281,7 @@
     {
       "candidate_id": "c2",
       "source": "preset",
+      "relation": "same",
       "combo_ref": "COL_V",
       "combo": {
         "schema": "micut-pose-combo/0.6",
@@ -325,12 +330,13 @@
       "preserve": [],
       "collection_hint": "COL_V",
       "score": 0.6,
-      "reason": "관측한 손동작과 어울리는 저장 조합"
+      "reason": "관측한 손동작과 같은 저장 조합"
     },
     {
       "candidate_id": "c3",
       "source": "preset",
-      "combo_ref": "COL_GYARU",
+      "relation": "pair",
+      "combo_ref": "COL_HALF",
       "combo": {
         "schema": "micut-pose-combo/0.6",
         "base": {
@@ -344,32 +350,28 @@
           "id": "E01"
         },
         "meta": {
-          "id": "COL_GYARU",
-          "name": "갸루 피스",
+          "id": "COL_HALF",
+          "name": "반하트",
           "status": "시각 검토용",
           "notes": "기존 컬렉션 12종 · v0.6 파츠 조합"
         },
         "arms": {
           "right": {
             "id": "A03",
-            "params": {
-              "up": -0.05,
-              "fwd": 0.06
-            }
+            "params": {}
           }
         },
         "wrists": {
           "right": {
             "id": "W01",
             "params": {
-              "roll": 90,
               "faceCamera": 1
             }
           }
         },
         "fingers": {
           "right": {
-            "id": "H05",
+            "id": "H09",
             "params": {}
           }
         }
@@ -380,14 +382,15 @@
         ]
       },
       "preserve": [],
-      "collection_hint": "COL_GYARU",
-      "score": 0.6,
-      "reason": "관측한 손동작과 어울리는 저장 조합"
+      "collection_hint": "COL_HALF",
+      "score": 0.55,
+      "reason": "관측한 손동작과 짝이 되는 다른 포즈"
     },
     {
       "candidate_id": "c4",
       "source": "preset",
-      "combo_ref": "COL_WAVE",
+      "relation": null,
+      "combo_ref": "COL_HEART",
       "combo": {
         "schema": "micut-pose-combo/0.6",
         "base": {
@@ -401,33 +404,14 @@
           "id": "E01"
         },
         "meta": {
-          "id": "COL_WAVE",
-          "name": "손 인사",
+          "id": "COL_HEART",
+          "name": "완전 하트",
           "status": "시각 검토용",
           "notes": "기존 컬렉션 12종 · v0.6 파츠 조합"
         },
-        "arms": {
-          "right": {
-            "id": "A03",
-            "params": {
-              "up": 0.03,
-              "side": 0.04
-            }
-          }
-        },
-        "wrists": {
-          "right": {
-            "id": "W01",
-            "params": {
-              "faceCamera": 1
-            }
-          }
-        },
-        "fingers": {
-          "right": {
-            "id": "H03",
-            "params": {}
-          }
+        "coop": {
+          "id": "C01",
+          "params": {}
         }
       },
       "requires": {
@@ -435,8 +419,14 @@
           "floor"
         ]
       },
-      "preserve": [],
-      "collection_hint": "COL_WAVE",
+      "preserve": [
+        {
+          "side": "both",
+          "part": "coop",
+          "gesture": "완전 하트"
+        }
+      ],
+      "collection_hint": "COL_HEART",
       "score": 0.4,
       "reason": "저장 조합(기본 목록)"
     }
@@ -454,16 +444,17 @@
 | schema_version | "micut.pose_candidates/0.2" | 형식 버전 | 필수 |
 | preset_library_version, model | "0.6.0", "appearance-miku-vrm1" | 조합 ID가 가리키는 프리셋 라이브러리와 모델 | 필수. 라이브러리가 바뀌면 함께 갱신 |
 | person | {"person_id": "p0", "mode": "human"} / null | 따라하기 기준 인물. 사람이 없거나, 따라하기 가능한 사람이 없거나, solo면 null | null이면 source "human" 후보 없음 |
-| scene | {"source": "geometry.v5", "tags": []} | 후보를 만들 때 쓴 장면 정보. source = 기하 형식 버전 또는 "assumed_floor"(기하 없이 바닥 가정). tags = 장면 태그(지금은 수동 입력만) | 필수 |
-| candidates[] | 배열, score 내림차순, 최대 5개 | 미쿠 포즈 후보. 배치가 이 중 하나를 고르고 위치를 정함 | 빈 배열이면 failure 확인 |
+| scene | {"source": "geometry.v5", "tags": ["seat"]} | 후보를 만들 때 쓴 장면 정보. source = 기하 형식 버전 또는 "assumed_floor"(기하 없이 바닥 가정). tags = 장면 태그: 기하 결과에서 자동으로 `seat`(좌석 후보 있음)·`wall`(벽 면 있음)·`indoor`(소파·의자·테이블 탐지, 추정). 바다·밤 같은 사진 내용 태그는 아직 수동 입력(`--tags`)만 | 필수 |
+| candidates[] | 배열, score 내림차순, 최대 5개 | 미쿠 포즈 후보. 배치가 이 중 하나를 고르고 위치를 정함. 종류(source·relation)마다 최고 1개를 먼저 넣고 남는 자리를 점수순으로 채움 → 따라하기 변형만으로 다 차지 않음 | 빈 배열이면 failure 확인 |
 | candidate_id | "c0" | 이 작업 안의 후보 번호. 배치가 고른 후보를 IK에 넘길 때 이 ID와 combo를 그대로 전달 | 필수 |
 | source | "human" / "preset" / "song" / "scene" | human = 사람 관측을 미쿠 체형에 맞게 변환, preset = 저장 조합, song = 장면 태그에 맞는 노래 상징 포즈(저장 조합 MV01~15), scene = 배경·상황 맞춤(미구현) | 필수 |
+| relation | "same" / "pair" / null | 사람 포즈와의 관계. same = 같은 포즈(따라하기, 같은 손동작의 저장 조합), pair = 짝이 되는 다른 포즈(브이 ↔ 반하트·손 인사 등, 임시 표), null = 관계 없음(기본 목록, 노래 포즈) | 필수 |
 | combo_ref | "COL_V" | source가 preset·song일 때 원본 저장 조합 ID. combo에는 제작용 `camera`·`reference`만 빼고 그대로 넣음 | human이면 없음 |
 | combo | `micut-pose-combo/0.6` 객체 | **실제 포즈.** 임성진님 프리셋 라이브러리 형식 그대로. 좌표 규약도 라이브러리 convention(캐릭터 기준 좌우, +X = 캐릭터 왼쪽, +Y 위, +Z 앞, m·deg) | 필수 |
 | requires.environment | ["floor"] / ["floor", "seat"] / ["seat"] | 이 후보에 필요한 지지면. combo.base의 environment를 그대로 옮김 | 필수 |
 | requires.seat_height_m | [0.38, 0.52] | 앉기 후보일 때 쓸 수 있는 좌석 높이 범위(B05·B07 seatHeight 범위). 배치가 기하 좌석 후보와 비교 | 앉기가 아니면 없음 |
 | requires.seat_ids | [2] | 기하 `candidates.seats[]` 중 높이가 범위에 드는 좌석 id. 테이블 상판(`on_object: "table"`)은 제외. 참고용이며 실제 좌석 선택은 배치 | 앉기가 아니면 없음 |
-| requires.wall | true | 벽에 기대는 조합일 때만 | 없으면 벽 불필요 |
+| requires.wall, surface_ids | true, ["wall_1"] | 벽에 기대는 조합일 때만(지금은 저장 조합 MV09). surface_ids = 기하 `surfaces[]` 중 kind가 wall인 면의 id. 벽 면이 없는 장면에서는 이 후보를 안 냄 | 없으면 벽 불필요 |
 | mirror | false | human일 때 좌우 반전 여부. false = 사람 왼팔 → 미쿠 왼팔 | human이면 필수. **기본값 팀 확인 필요**(킥오프는 거울) |
 | observed | {"left_arm": "copied", "right_arm": "default_low_visibility"} | human일 때 부위별 처리. copied = 관측 복사, default_low_visibility = 관절이 가려져 기본 팔(A01)로 채움, coop = 양손 하트라 협동 세트가 양팔을 소유 | human이면 필수 |
 | fidelity | {"left_arm_residual_m": 0.0} | 관측 손 위치와 프리셋으로 표현한 손 위치의 차이(미쿠 크기 기준 m). 프리셋 조절 범위를 넘으면 커짐. 관측한 팔만 있음 | human이면 필수 |
@@ -493,7 +484,7 @@
 | 고개 | 얼굴 인식의 회전 값(`face.head_deg`, 카메라 기준) → `head.N01`(좌우 회전)·`N02`(기울임, 몸통 기울임을 뺀 값)·`N03`(들기/숙이기). + = 왼쪽/위로 가정. 5° 미만 생략, 범위 밖은 자름 |
 | 아직 안 옮기는 것 | 손목 회전, 몸통 앞뒤 숙임(T06, MediaPipe 깊이 오차가 큼), 다리 |
 
-저장 조합 후보: 관측한 손동작과 어울리는 조합(브이 → COL_V·COL_GYARU, 하트 → COL_HEART·COL_HALF, 손바닥 → COL_WAVE)을 먼저, 그다음 기본 목록. 지금은 서기 조합만 내보냄(공중 B13·벽 기대기 조합은 보류).
+저장 조합 후보: 관측한 손동작과 같은 조합(브이 → COL_V·COL_GYARU, 하트 → COL_HEART·COL_HALF, 손바닥 → COL_WAVE), 짝이 되는 다른 조합(브이 → COL_HALF·COL_WAVE, 하트 → COL_V, 손바닥 → COL_V·COL_MIKU. 임시 표), 그다음 기본 목록. 서기 조합과 벽 기대기 조합(벽 면이 있을 때)만 내보내고, 공중(B13)·앉기 저장 조합은 보류.
 
 ## 함께 보내는 파일
 
@@ -555,5 +546,6 @@ python run_human.py --photo <원본 사진> --out <결과 폴더> [--geo <같은
 | --- | --- | --- | --- |
 | 11/9 | pose_info 1차 | 1명 관절 33개·발·키·손동작·표정·마스크, 기하 결과로 바닥 기준 위치 (`MICUT-human` 저장소) | 구현됨 |
 | 11/16 | people 0.1 / pose_candidates 0.2 | 인물 목록·선택 형식, 포즈 후보를 프리셋 조합 형식으로 정리 | 미확정 (배치·프론트 확인 대기) |
+| 11/17 | 같은 버전 | 후보에 `relation`(same/pair), 장면 태그 자동 부여(seat·wall·indoor), 벽 기대기 조합과 `requires.surface_ids`, 종류별 1개 우선 선택, 두 손 모음 → C04·C05 | 구현됨 |
 | 11/17 | 같은 버전 | 따라하기 후보에 `elbow`·`torso.T07`·`head.N01~N03` 추가, 인물 상세에 `face.head_deg`, 한 줄 실행 `run_human.py`와 종료 코드, 확인 그림 `pose_candidates_check.jpg` | 구현됨 · 부호 가정은 엔진 확인 필요 |
 | 11/16 | 같은 버전, 1차 구현 | 코드 출력에 맞춰 수정: `scene`, `requires.seat_ids`·`wall`, source에 song·scene, `reach` 파라미터, confidence 정의, 변환 규칙 구체화 | 구현됨 · 필드명 미확정 |

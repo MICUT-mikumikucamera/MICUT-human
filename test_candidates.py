@@ -12,7 +12,7 @@ import numpy as np
 
 import candidates as C
 
-FLOOR = {"source": "test", "floor": True, "seats": [], "tags": []}
+FLOOR = {"source": "test", "floor": True, "seats": [], "walls": [], "tags": []}
 ARM_H = C.ARM_PER_TORSO * 0.5          # 가짜 사람 팔 길이 (몸통 0.5m)
 K = C.MIKU_ARM_M / ARM_H
 
@@ -174,6 +174,7 @@ for c in r["candidates"]:
     assert "camera" not in c["combo"] and "reference" not in c["combo"]
 solo = C.generate(None, FLOOR)
 assert solo["person"] is None and solo["candidates"] and all(c["source"] == "preset" for c in solo["candidates"])
+assert [c["relation"] for c in r["candidates"]].count("same") >= 2 and "pair" in [c["relation"] for c in r["candidates"]], "따라하기 변형만으로 다 차면 안 됨"
 sea = C.generate(None, {**FLOOR, "tags": ["sea"]})
 assert sea["candidates"][0]["source"] == "song" and sea["candidates"][0]["combo_ref"] == "MV08"  # 심해 소녀. MV12는 공중 자세라 보류
 for cid, combo in C.LIB["combos"].items():
@@ -185,6 +186,28 @@ u = json.loads(Path("examples/unsplash_v/pose_info.json").read_text(encoding="ut
 c = human(C.generate(u, FLOOR))[0]
 assert c["combo"]["arms"]["left"]["id"] == "A03" and c["combo"]["fingers"]["left"]["id"] == "H05", c["combo"]["arms"]
 print("5) examples/unsplash_v: 얼굴 옆 브이 →", c["combo"]["arms"]["left"])
+
+# 7) 장면 태그 자동 부여와 장면별 후보 차이 (같은 사람, 장면만 다름)
+import scene_tags
+v5wall = {**v5, "objects": [{"id": 4, "label": "sofa"}], "surfaces": [{"id": "wall_1", "kind": "wall"}, {"id": "seat_2", "kind": "seat"}]}
+scene_from(tmp, v5wall)
+assert scene_tags.tags_for(None, tmp) == ["indoor", "seat", "wall"] and scene_tags.tags_for(None, None) == []
+scene_from(tmp, {**v5, "candidates": {"floor": {"id": 1}, "seats": [{"id": 4, "height_m": 0.75, "on_object": "table"}]}})
+assert scene_tags.tags_for(None, tmp) == [], "테이블 상판만 있으면 seat 아님"
+def ids(info, manual=()):
+    scene_from(tmp, info)
+    r = C.generate(fake_user({"left": "A03"}, {"left": "Victory"}), C.load_scene(tmp, sorted(set(manual) | set(scene_tags.tags_for(None, tmp)))))
+    return r, [(c["source"], c["combo"]["base"]["id"], c.get("combo_ref")) for c in r["candidates"]]
+bare = {**v5, "candidates": {"floor": {"id": 1}, "seats": []}}
+(_, a), (_, b), (rw, w) = ids(bare), ids(v5), ids(v5wall)
+assert a != b and b != w and a != w, "장면이 다르면 후보 목록이 달라야 함"
+assert ("song", "B01", "MV09") in w and ("song", "B01", "MV09") not in b                 # 벽이 있을 때만 벽 기대기 조합
+mv09 = next(c for c in rw["candidates"] if c.get("combo_ref") == "MV09")
+assert mv09["requires"]["wall"] is True and mv09["requires"]["surface_ids"] == ["wall_1"] and mv09["combo"]["wall"] is True
+assert ("human", "B05", None) in b and ("human", "B05", None) not in a
+if real.exists():
+    assert scene_tags.tags_for(None, real) == ["indoor", "seat"]
+print("7) 장면 태그(seat·wall·indoor)와 장면별 후보 차이 통과")
 
 # 6) 확인 그림(preview.py): 손 위치 = 기준점 + offset, 팔 마디 길이 유지, 그림 생성
 B = C.BODY

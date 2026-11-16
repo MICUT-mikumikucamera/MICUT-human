@@ -8,10 +8,10 @@
 
 | 할 일 | 시작할 곳 | 필요한 것 |
 | --- | --- | --- |
-| 사진 배경 → 장면 태그 | `scene_tags.py`의 `tags_for()` (지금은 빈 목록 반환) | 방법 결정: 기하 물체 라벨 규칙 / 이미지 분류 / LLM. 태그 이름은 `song_poses.json`의 `tag_vocabulary` |
+| 사진 내용 태그(바다·하늘·밤) | `scene_tags.py`의 `tags_for()` (기하로 아는 seat·wall·indoor는 구현됨) | 방법 결정: 이미지 분류 모델 / LLM. 태그 이름은 `song_poses.json`의 `tag_vocabulary`. 그때까지 `--tags` 수동 |
 | 노래 포즈 ↔ 태그 표 채우기 | `song_poses.json` (15곡 중 3곡만 태그 있음) | 곡별 어울리는 장면을 팀(PM·성윤님)과 정하기 |
-| 공중·벽·앉기 저장 조합 연결 | `candidates.py`의 `preset_candidate()` (지금은 서기 조합만 통과) | 갯나리 해저담(MV12)은 공중 자세(B13), 월드 이즈 마인(MV09)은 벽 필요. 배치가 받을 수 있는지 확인 |
-| 사람과 어울리는 "다른" 포즈 | `candidates.py`의 `from_scene()` (빈 함수), `RELATED` 표 | 규칙 예: 사람이 브이 → 미쿠는 반하트·손 인사. 또는 LLM에 프리셋 목록 + 관측을 주고 조합을 고르게 함 |
+| 공중·앉기 저장 조합 연결 | `candidates.py`의 `preset_candidate()` (서기·벽 기대기 조합만 통과) | 갯나리 해저담(MV12)은 공중 자세(B13). 배치가 받을 수 있는지 확인 |
+| 사람과 어울리는 "다른" 포즈 | `candidates.py`의 `PAIR` 표(임시 3줄), `from_scene()`(빈 함수) | 짝 표를 팀과 채우기. 손동작이 없는 사람용 짝 포즈, 또는 LLM에 프리셋 목록 + 관측을 주고 조합을 고르게 함 |
 | 물체와 상호작용(기대기, 걸터앉기) | `candidates.py`의 `bases_for()` | 기하 v5 `surfaces`(wall·backrest). B01 `wallOption`, B06 걸터앉기 |
 
 동작 확인: `candidates.py out\<이름> --tags sea` → 심해 소녀(MV08) 후보가 추가됨.

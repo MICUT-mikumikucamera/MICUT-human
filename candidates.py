@@ -34,6 +34,8 @@ FINGERS = {"Victory": "H05", "Open_Palm": "H02", "Closed_Fist": "H04", None: "H0
 EXPRESSION = {"surprised": "E06"}  # happy는 점수로 E01/E11, angry·sad는 대응 프리셋이 없어 E00
 # 관측한 손동작과 어울리는 저장 조합(따라하기 후보 뒤에 붙임)
 RELATED = {"Victory": ["COL_V", "COL_GYARU"], "heart": ["COL_HEART", "COL_HALF"], "Open_Palm": ["COL_WAVE"]}
+# 사람과 똑같지 않게, 짝이 되는 포즈(회의 11/13 "분신술 같지 않게"). 임시 표 → 팀과 채울 것
+PAIR = {"Victory": ["COL_HALF", "COL_WAVE"], "heart": ["COL_V"], "Open_Palm": ["COL_V", "COL_MIKU"]}
 DEFAULT_PRESETS = ["COL_V", "COL_WAVE", "COL_HEART", "COL_MIKU", "COL_CHEEK"]  # 단독샷 기본 순서(임시)
 
 
@@ -42,13 +44,14 @@ DEFAULT_PRESETS = ["COL_V", "COL_WAVE", "COL_HEART", "COL_MIKU", "COL_CHEEK"]  #
 def load_scene(geo_dir, tags):
     """기하 결과 → 후보 생성에 쓰는 것만. 기하가 없으면 바닥이 있다고 가정."""
     if not geo_dir:
-        return {"source": "assumed_floor", "floor": True, "seats": [], "tags": tags}
+        return {"source": "assumed_floor", "floor": True, "seats": [], "walls": [], "tags": tags}
     info = json.loads((Path(geo_dir) / "spatial_info.json").read_text(encoding="utf-8"))
     cand = info.get("candidates") or {}
     # 테이블 상판도 좌석 후보로 나옴(기하 v5 문서) → 제외
     seats = [{"id": s["id"], "height_m": s["height_m"]} for s in cand.get("seats", []) if s.get("on_object") != "table"]
+    walls = [s["id"] for s in info.get("surfaces") or [] if s.get("kind") == "wall"]   # 기댈 수 있는 벽 면 (기하 v3부터)
     return {"source": info.get("schema_version", "geometry.v1"),
-            "floor": bool(info.get("ground_plane")) and cand.get("floor") is not None, "seats": seats, "tags": tags}
+            "floor": bool(info.get("ground_plane")) and cand.get("floor") is not None, "seats": seats, "walls": walls, "tags": tags}
 
 
 def bases_for(scene):
@@ -260,7 +263,7 @@ def from_human(user, scene, mirror):
         combo = {"schema": "micut-pose-combo/0.6", "base": {"id": bid, "params": {}}, **posture, **upper,
                  "gaze": {"target": "camera"}, "expression": {"id": expr},
                  "meta": {"id": "", "name": "따라하기: " + (", ".join(names) or "팔 자세") + (f" + {base_name}" if seated else "")}}
-        out.append({"source": "human", "combo": combo, "requires": req, "mirror": mirror, "observed": observed,
+        out.append({"source": "human", "relation": "same", "combo": combo, "requires": req, "mirror": mirror, "observed": observed,
                     "fidelity": fidelity, "preserve": preserve, "collection_hint": hint,
                     "score": round(max(score0 - (0.0 if seated == sitting else 0.1), 0.1), 2),
                     "reason": f"사람 관측 상체 + {base_name}" + (" (사람도 앉아 있음)" if seated and sitting else "")})
@@ -275,27 +278,35 @@ def preset_candidate(cid, scene, score, reason):
     req = requires_of(combo)
     if "floor" in req["environment"] and not scene["floor"]:
         return None
-    if "seat" in req["environment"] or req.get("wall") or not req["environment"]:
-        return None  # 저장 조합의 앉기·벽 기대기·공중 자세는 장면 판단 규칙이 생기면 연결 (docs/todo.md)
+    if "seat" in req["environment"] or not req["environment"]:
+        return None  # 저장 조합의 앉기·공중 자세는 배치가 받을 수 있는지 확인된 뒤 연결 (docs/todo.md)
+    if req.get("wall"):
+        if not scene["walls"]:
+            return None
+        req["surface_ids"] = scene["walls"]   # 기댈 수 있는 벽 면 후보. 어느 벽에 어떻게 붙일지는 배치
     keep = {k: v for k, v in combo.items() if k not in ("camera", "reference")}  # 제작용 카메라·참고 이미지는 제외
     coop = combo.get("coop", {}).get("id")
-    return {"source": "preset", "combo_ref": cid, "combo": keep, "requires": req,
+    return {"source": "preset", "relation": None, "combo_ref": cid, "combo": keep, "requires": req,
             "preserve": [{"side": "both", "part": "coop", "gesture": LIB["coop"][coop]["name"]}] if coop else [],
             "collection_hint": cid if cid.startswith("COL_") else None, "score": score, "reason": reason}
 
 
 def from_presets(user, scene, mirror):
-    """저장 조합 후보. 사람이 있으면 관측한 손동작과 어울리는 조합을 먼저."""
-    ids = []
+    """저장 조합 후보. 사람이 있으면 관측한 손동작과 같은 포즈(same), 짝이 되는 다른 포즈(pair), 그다음 기본 목록."""
+    seen = []
     if user:
         h = user["hands"]
-        for g in (["heart"] if h["two_hand_heart"] else []) + [h["left"]["gesture"], h["right"]["gesture"]]:
-            ids += [c for c in RELATED.get(g, []) if c not in ids]
-    related = len(ids)
-    ids += [c for c in DEFAULT_PRESETS if c not in ids]
-    out = [preset_candidate(c, scene, 0.6 if i < related else 0.4,
-                            "관측한 손동작과 어울리는 저장 조합" if i < related else "저장 조합(기본 목록)") for i, c in enumerate(ids)]
-    return [c for c in out if c]
+        seen = (["heart"] if h["two_hand_heart"] else []) + [g for g in (h["left"]["gesture"], h["right"]["gesture"]) if g]
+    plan = [(c, "same", 0.6, "관측한 손동작과 같은 저장 조합") for g in seen for c in RELATED.get(g, [])]
+    plan += [(c, "pair", 0.55, "관측한 손동작과 짝이 되는 다른 포즈") for g in seen for c in PAIR.get(g, [])]
+    plan += [(c, None, 0.4, "저장 조합(기본 목록)") for c in DEFAULT_PRESETS]
+    out, used = [], set()
+    for cid, relation, score, reason in plan:
+        c = None if cid in used else preset_candidate(cid, scene, score, reason)
+        if c:
+            used.add(cid)
+            out.append({**c, "relation": relation})
+    return out
 
 
 def from_song(user, scene, mirror):
@@ -307,8 +318,7 @@ def from_song(user, scene, mirror):
         if hit:
             c = preset_candidate(cid, scene, 0.7, f"장면 태그 {hit} ↔ 노래 '{song['title']}'")
             if c:
-                c["source"] = "song"
-                out.append(c)
+                out.append({**c, "source": "song"})
     return out
 
 
@@ -337,7 +347,11 @@ def check_ids(combo):
 
 def generate(user, scene, mirror=False, job_id=None, person_id=None):
     cands = [c for g in GENERATORS for c in g(user, scene, mirror)] if bases_for(scene) else []
-    cands = sorted(cands, key=lambda c: -c["score"])[:MAX_CANDIDATES]  # 같은 점수는 생성기 순서 유지
+    # 고르기: 종류(출처·관계)마다 최고 1개를 먼저 넣고 남는 자리를 점수순으로 → 따라하기 변형만으로 5개가 차지 않게
+    cands = sorted(cands, key=lambda c: -c["score"])   # 같은 점수는 생성기 순서 유지
+    first = list({(c["source"], c["relation"]): c for c in reversed(cands)}.values())
+    rest = [c for c in cands if not any(c is f for f in first)]
+    cands = sorted((sorted(first, key=lambda c: -c["score"]) + rest)[:MAX_CANDIDATES], key=lambda c: -c["score"])
     for i, c in enumerate(cands):
         c = cands[i] = {"candidate_id": f"c{i}", **c}
         if c["source"] == "human":
@@ -358,7 +372,7 @@ def run(out_dir, geo=None, person=None, solo=False, mirror=False, tags=None, job
     pid = None if solo else person or json.loads((d / "people.json").read_text(encoding="utf-8"))["recommended_person_id"]
     user = json.loads((d / "people" / f"{pid}.json").read_text(encoding="utf-8")) if pid else None
     import scene_tags
-    result = generate(user, load_scene(geo, tags or scene_tags.tags_for(d, geo)), mirror, job_id, pid)
+    result = generate(user, load_scene(geo, sorted(set(tags or []) | set(scene_tags.tags_for(d, geo)))), mirror, job_id, pid)
     (d / "pose_candidates.json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
     return result
 

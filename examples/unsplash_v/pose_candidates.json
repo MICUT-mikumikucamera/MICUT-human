@@ -15,6 +15,7 @@
     {
       "candidate_id": "c0",
       "source": "human",
+      "relation": "same",
       "combo": {
         "schema": "micut-pose-combo/0.6",
         "base": {
@@ -100,6 +101,7 @@
     {
       "candidate_id": "c1",
       "source": "preset",
+      "relation": "same",
       "combo_ref": "COL_V",
       "combo": {
         "schema": "micut-pose-combo/0.6",
@@ -148,11 +150,12 @@
       "preserve": [],
       "collection_hint": "COL_V",
       "score": 0.6,
-      "reason": "관측한 손동작과 어울리는 저장 조합"
+      "reason": "관측한 손동작과 같은 저장 조합"
     },
     {
       "candidate_id": "c2",
       "source": "preset",
+      "relation": "same",
       "combo_ref": "COL_GYARU",
       "combo": {
         "schema": "micut-pose-combo/0.6",
@@ -205,12 +208,13 @@
       "preserve": [],
       "collection_hint": "COL_GYARU",
       "score": 0.6,
-      "reason": "관측한 손동작과 어울리는 저장 조합"
+      "reason": "관측한 손동작과 같은 저장 조합"
     },
     {
       "candidate_id": "c3",
       "source": "preset",
-      "combo_ref": "COL_WAVE",
+      "relation": "pair",
+      "combo_ref": "COL_HALF",
       "combo": {
         "schema": "micut-pose-combo/0.6",
         "base": {
@@ -224,18 +228,15 @@
           "id": "E01"
         },
         "meta": {
-          "id": "COL_WAVE",
-          "name": "손 인사",
+          "id": "COL_HALF",
+          "name": "반하트",
           "status": "시각 검토용",
           "notes": "기존 컬렉션 12종 · v0.6 파츠 조합"
         },
         "arms": {
           "right": {
             "id": "A03",
-            "params": {
-              "up": 0.03,
-              "side": 0.04
-            }
+            "params": {}
           }
         },
         "wrists": {
@@ -248,7 +249,7 @@
         },
         "fingers": {
           "right": {
-            "id": "H03",
+            "id": "H09",
             "params": {}
           }
         }
@@ -259,13 +260,14 @@
         ]
       },
       "preserve": [],
-      "collection_hint": "COL_WAVE",
-      "score": 0.4,
-      "reason": "저장 조합(기본 목록)"
+      "collection_hint": "COL_HALF",
+      "score": 0.55,
+      "reason": "관측한 손동작과 짝이 되는 다른 포즈"
     },
     {
       "candidate_id": "c4",
       "source": "preset",
+      "relation": null,
       "combo_ref": "COL_HEART",
       "combo": {
         "schema": "micut-pose-combo/0.6",
