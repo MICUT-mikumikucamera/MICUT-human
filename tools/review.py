@@ -1,9 +1,9 @@
 """규칙을 고칠 때 쓰는 점검 도구: 고치기 전후 비교표, 사진과 후보를 나란히 놓은 모음 그림.
 
 사용 (먼저 run_human.py로 out/<이름>/ 결과가 있어야 함):
-  .venv\\Scripts\\python review.py table [이름 ...] > before.txt     # 사진별 따라하기 결과 한 줄씩. 고친 뒤 다시 뽑아 diff
-  .venv\\Scripts\\python review.py sheet 모음.jpg 이름 [이름 ...]      # [사진 | 첫 따라하기 후보] 모음 그림 (한 장에 12개쯤이 보기 좋음)
-  .venv\\Scripts\\python review.py split tune                         # docs/photo_sources.md에서 조절용(tune)/시험용(test) 이름 목록 출력
+  .venv\\Scripts\\python tools/review.py table [이름 ...] > before.txt     # 사진별 따라하기 결과 한 줄씩. 고친 뒤 다시 뽑아 diff
+  .venv\\Scripts\\python tools/review.py sheet 모음.jpg 이름 [이름 ...]      # [사진 | 첫 따라하기 후보] 모음 그림 (한 장에 12개쯤이 보기 좋음)
+  .venv\\Scripts\\python tools/review.py split tune                         # docs/photo_sources.md에서 조절용(tune)/시험용(test) 이름 목록 출력
 이름을 안 주면 out/ 아래 전부(table). table은 저장된 인식 결과(people/pN.json)로 후보를 **다시 계산**하므로
 candidates.py만 고쳤을 때는 사진을 다시 돌릴 필요가 없음. pose.py를 고쳤으면 run_human.py부터 다시.
 작업 절차는 docs/dev_guide.md.
@@ -13,6 +13,7 @@ from pathlib import Path
 
 from PIL import Image
 
+import sys; sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # 저장소 루트의 모듈(pose, candidates …)을 불러옴
 import candidates as C
 import preview as V
 

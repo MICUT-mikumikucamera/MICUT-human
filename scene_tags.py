@@ -1,6 +1,6 @@
 """사진 배경 → 장면 태그. 지금은 기하 결과로 알 수 있는 것만(규칙). 사진 내용(바다·하늘·밤)은 아직 못 붙임.
 
-쓰는 곳: candidates.py (from_song, from_scene). 태그 이름은 song_poses.json의 tag_vocabulary와 맞출 것.
+쓰는 곳: candidates.py (from_song, from_scene). 태그 이름은 data/song_poses.json의 tag_vocabulary와 맞출 것.
 규칙(임시): 좌석 후보(테이블 상판 제외)가 있으면 seat, 기댈 수 있는 벽 면이 있으면 wall,
   소파·의자·테이블이 탐지되면 indoor(야외 카페 같은 예외가 있어 추정).
 남은 일(docs/todo.md 1번): 사진 내용 태그. 방법 후보 = 이미지 분류 모델 또는 LLM에 사진을 보내 정해진 태그 중에서 고르게 함.

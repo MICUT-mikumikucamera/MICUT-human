@@ -14,12 +14,12 @@ from pathlib import Path
 import numpy as np
 
 HERE = Path(__file__).parent
-LIB = json.loads((HERE / "presets_v060.json").read_text(encoding="utf-8"))
-SONGS = json.loads((HERE / "song_poses.json").read_text(encoding="utf-8"))
+LIB = json.loads((HERE / "data" / "presets_v060.json").read_text(encoding="utf-8"))
+SONGS = json.loads((HERE / "data" / "song_poses.json").read_text(encoding="utf-8"))
 MAX_CANDIDATES = 5
 MIN_VIS = 0.5          # pose.py FEET_MIN_VIS와 같은 기준
-BODY = {k: v["value"] for k, v in json.loads((HERE / "miku_body.json").read_text(encoding="utf-8")).items() if isinstance(v, dict)}
-MIKU_ARM_M = BODY["arm_length"]  # 미쿠 치수는 전부 근사(miku_body.json에 값마다 근거)
+BODY = {k: v["value"] for k, v in json.loads((HERE / "data" / "miku_body.json").read_text(encoding="utf-8")).items() if isinstance(v, dict)}
+MIKU_ARM_M = BODY["arm_length"]  # 미쿠 치수는 전부 근사(data/miku_body.json에 값마다 근거)
 ARM_PER_TORSO = 1.1    # 사람 팔 길이(어깨~손목) ÷ 몸통 길이(어깨 중점~엉덩이 중점). 내 사진에서 편 팔 0.54~0.56 / 몸통 0.49~0.50
 NOT_OBSERVABLE = {"A02"}  # 뒤로 빼기: 손이 몸 뒤면 가려져 관측이 안 됨. 깊이 잡음으로 내린 팔이 A02로 잡혀서 따라하기에서 제외
 HANDS_TOGETHER_M = 0.13   # 두 손목 사이(미쿠 크기 m)가 이 이하면 두 손을 모은 자세. C04·C05의 양손 간격 상한(0.10~0.12)보다 조금 넉넉히
@@ -113,7 +113,7 @@ def fit_arm(P, side, gesture=None, elbow_ok=True):
     F, sh_mid, hip_mid = body_frame(P)
     s, e, w = ARM[side]
     k = miku_scale(P)
-    # 가슴·엉덩이 기준점은 미쿠 몸에서 어깨 중점 아래로 얼마인지(miku_body.json)로 잡음. 팔은 어깨에 달려 있어서
+    # 가슴·엉덩이 기준점은 미쿠 몸에서 어깨 중점 아래로 얼마인지(data/miku_body.json)로 잡음. 팔은 어깨에 달려 있어서
     # 손 높이는 어깨에서 재야 맞음. 사람 엉덩이 관절을 그대로 쓰면 미쿠 몸통이 팔에 비해 길어서 허리 손(A12)이 안 맞음
     drop = lambda key: (BODY["shoulder_y"] - BODY[key]) / k * F[1]
     anchors = {"shoulder": P[s], "chest": sh_mid - drop("chest_anchor_y"), "hips": sh_mid - drop("hips_anchor_y"),
@@ -326,7 +326,7 @@ def from_presets(user, scene, mirror):
 
 
 def from_song(user, scene, mirror):
-    """노래 상징 포즈: 장면 태그와 겹치는 곡의 저장 조합. 태그 표는 song_poses.json (초안, 15곡 중 3곡만 채움).
+    """노래 상징 포즈: 장면 태그와 겹치는 곡의 저장 조합. 태그 표는 data/song_poses.json (초안, 15곡 중 3곡만 채움).
     장면 태그 = scene_tags.py가 기하 결과에서 붙인 것(seat·wall·indoor) + --tags로 수동 추가한 것."""
     out = []
     for cid, song in SONGS["songs"].items():

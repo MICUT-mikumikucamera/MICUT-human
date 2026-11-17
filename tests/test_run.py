@@ -1,4 +1,4 @@
-"""run_human.py(한 줄 실행) 검증. 실행: .venv\\Scripts\\python test_run.py   (photos/mp_pose.jpg 필요)
+"""run_human.py(한 줄 실행) 검증. 실행: .venv\\Scripts\\python tests/test_run.py   (photos/mp_pose.jpg 필요)
 사람 있음 / 사람 없음 / 지지면 없음 / 입력 오류의 종료 코드와 출력 파일, 연속 처리 시간.
 """
 import json, shutil, subprocess, sys, time
@@ -74,6 +74,7 @@ if real.exists():
     assert load(d, "pose_candidates.json")["scene"]["source"] != "assumed_floor"
 
 # 6) 같은 프로세스에서 연속 처리: 모델을 한 번만 읽음
+import sys; sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # 저장소 루트의 모듈(pose, candidates …)을 불러옴
 import run_human
 times = []
 for i in range(3):

@@ -1,4 +1,4 @@
-"""여러 명 인식 검증. 실행: .venv\\Scripts\\python test_people.py
+"""여러 명 인식 검증. 실행: .venv\\Scripts\\python tests/test_people.py
 공개 예제 사진(photos/mp_pose.jpg, MediaPipe 샘플) 속 사람을 잘라 큰 것·작은 것 두 개로 이어 붙인 사진을 만들어
 pose.py를 돌리고, 인물 목록(people.json)·인물별 파일·마스크가 문서(docs/pose_json.md)와 맞는지 확인.
 """

@@ -1,8 +1,8 @@
 """(뼈대) 인식 평가: 라벨 파일과 pose.py 결과를 비교해 탐지율과 판정 정확도를 따로 출력.
 
-사용: .venv\\Scripts\\python eval.py labels.csv [--split test]
+사용: .venv\\Scripts\\python tools/eval.py data/labels.csv [--split test]
   먼저 사진마다 pose.py를 돌려 out/<사진 이름>/ 결과가 있어야 함 (없는 사진은 '결과 없음'으로 셈).
-라벨 형식: labels.example.csv 참고. 빈 칸 = 모름(채점 제외), none = 그 손동작·하트가 없음.
+라벨 형식: data/labels.example.csv 참고. 빈 칸 = 모름(채점 제외), none = 그 손동작·하트가 없음.
   split: tune = 기준값 조절에 쓴 사진, test = 마지막에 한 번만 채점할 사진. 정확도 근거는 test만.
   여러 명 사진은 지금 '사람 수'만 채점하고 손·표정은 추천 인물(pose_info.json) 기준 → 인물별 라벨은 남은 일.
 남은 일: 인물별 라벨(p0, p1 …) 채점, 포즈 후보(팔 프리셋) 정답 라벨, 결과를 파일로 저장해 변경 전후 비교.

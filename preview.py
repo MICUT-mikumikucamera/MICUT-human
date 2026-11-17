@@ -4,7 +4,7 @@
   .venv\\Scripts\\python preview.py out\\<이름>      # pose_candidates.json → pose_candidates_check.jpg (사진 옆에 후보들)
   .venv\\Scripts\\python preview.py --presets       # 팔 프리셋 13종 기본 위치 → docs/arm_presets.jpg
 그림마다 왼쪽 = 정면(미쿠가 이쪽을 봄, 미쿠 왼팔이 화면 오른쪽), 오른쪽 = 옆모습(미쿠가 오른쪽을 봄).
-주황 = 미쿠 왼팔, 하늘색 = 오른팔. 몸 치수는 근사(miku_body.json). 몸통 숙임·고개·손목·손가락 모양은 안 그리고 글자로만 표시.
+주황 = 미쿠 왼팔, 하늘색 = 오른팔. 몸 치수는 근사(data/miku_body.json). 몸통 숙임·고개·손목·손가락 모양은 안 그리고 글자로만 표시.
 """
 import argparse, json
 from pathlib import Path

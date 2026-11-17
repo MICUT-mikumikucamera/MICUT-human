@@ -1,6 +1,6 @@
 """평가·테스트용 공개 사진 받기. 사진 파일은 저장소에 없고 출처 표(docs/photo_sources.md)만 있음.
 
-사용: .venv\\Scripts\\python fetch_photos.py [--dir photos] [이름 ...]     # 이름을 안 주면 전부. 이미 있는 파일은 건너뜀
+사용: .venv\\Scripts\\python tools/fetch_photos.py [--dir photos] [이름 ...]     # 이름을 안 주면 전부. 이미 있는 파일은 건너뜀
 받는 것: docs/photo_sources.md의 Unsplash 사진 30장 + 예시·테스트에 쓰는 2장(mp_pose, pub_oTweoxMKdkA).
 """
 import argparse, re, subprocess
@@ -11,7 +11,7 @@ EXTRA = {"mp_pose": "https://storage.googleapis.com/mediapipe-assets/pose.jpg", 
 
 
 def sources():
-    table = Path(__file__).parent.joinpath("docs", "photo_sources.md").read_text(encoding="utf-8")
+    table = Path(__file__).resolve().parent.parent.joinpath("docs", "photo_sources.md").read_text(encoding="utf-8")
     urls = {f"pub_{i}": f"https://unsplash.com/photos/{i}/download?force=true&w=2400"
             for i in re.findall(r"^\| pub_(\S+)\.jpg \|", table, re.M)}
     return {**urls, **EXTRA}

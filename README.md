@@ -101,7 +101,7 @@ curl -L -o photos/pub_oTweoxMKdkA.jpg "https://unsplash.com/photos/oTweoxMKdkA/d
 | --- | --- | --- |
 | `human` | 사람의 팔·손동작·표정을 미쿠 프리셋으로 옮김. 하체는 장면으로 정함(바닥 → 서기 B01, 좌석 높이 0.38~0.52m → 앉기 B05, 0.62~0.82m → 높은 좌석 B07) | 구현 |
 | `preset` | 저장 조합(브이, 손 인사, 하트 등). 관측한 손동작과 같은 조합(`relation: same`), 짝이 되는 다른 조합(`pair`), 기본 목록 순 | 구현(짝 표는 임시) |
-| `song` | 장면 태그와 맞는 노래 상징 포즈(`song_poses.json`) | 태그 표는 15곡 중 3곡만. 장면 태그는 기하 결과에서 seat·wall·indoor만 자동, 바다·밤 등은 `--tags` 수동 |
+| `song` | 장면 태그와 맞는 노래 상징 포즈(`data/song_poses.json`) | 태그 표는 15곡 중 3곡만. 장면 태그는 기하 결과에서 seat·wall·indoor만 자동, 바다·밤 등은 `--tags` 수동 |
 | `scene` | 배경·상황에 맞는 포즈(사람과 다른 포즈 포함) | 빈 틀 |
 
 사람 팔 → 팔 프리셋 변환
@@ -110,7 +110,7 @@ curl -L -o photos/pub_oTweoxMKdkA.jpg "https://unsplash.com/photos/oTweoxMKdkA/d
 - 크기 변환: 미쿠 팔 길이 0.398m(저장 조합의 "팔 길이 초과" 기록에서 역산) ÷ 사람 팔 길이.
 - 어깨나 손목이 가려지면(visibility 0.5 미만) 그 팔은 A01(편하게 내리기)로 둡니다.
 - 팔꿈치 방향(`elbow`), 몸통 옆 기울임(`T07`), 고개(`N01`~`N03`)도 옮깁니다. 부호(+가 어느 쪽인지)는 라이브러리 설명으로 가정한 것이라 엔진에서 확인이 필요합니다.
-- 몸 치수 근사값은 `miku_body.json`에 값마다 근거와 함께 있습니다.
+- 몸 치수 근사값은 `data/miku_body.json`에 값마다 근거와 함께 있습니다.
 - 미쿠 뼈 위치를 모르는 상태라 머리·가슴 기준점은 근사입니다. **어떤 프리셋이 골라지는지는 사진과 대조했지만 cm 단위 값은 참고용**이고, 실제 미쿠에 적용한 모습은 아직 확인하지 못했습니다(조합 적용 엔진 필요).
 
 ## pose_info.json / people/pN.json
@@ -142,22 +142,22 @@ curl -L -o photos/pub_oTweoxMKdkA.jpg "https://unsplash.com/photos/oTweoxMKdkA/d
 ## 테스트와 개발 도구
 
 ```
-.venv\Scripts\python fetch_photos.py        # 테스트·평가용 공개 사진 32장을 photos/로 (출처: docs/photo_sources.md)
-.venv\Scripts\python test_all.py            # 테스트 전부
+.venv\Scripts\python tools/fetch_photos.py        # 테스트·평가용 공개 사진 32장을 photos/로 (출처: docs/photo_sources.md)
+.venv\Scripts\python tests/test_all.py            # 테스트 전부
 ```
 
 | 테스트 | 확인하는 것 |
 | --- | --- |
-| `test_candidates.py` | 팔 프리셋·팔꿈치·고개·몸통 복원(가짜 관절), 손동작·표정 대응, 장면별 후보, 출력 구조, 확인 그림 |
-| `test_people.py` | 여러 명: 합성한 2인 사진, 마스크 번호, 사람 없음 |
-| `test_run.py` | 한 줄 실행의 종료 코드, 출력 파일, 연속 처리 시간 |
-| `test_pose_geo.py [기하 결과 폴더]` | 바닥 기준 위치 계산. sample1 바닥 점 2000개를 depth.npy 결과와 비교해 차이 중앙값 1.3cm (`MICUT--placement-decision` 저장소의 data 폴더 필요, 없으면 `test_all.py`가 건너뜀) |
+| `tests/test_candidates.py` | 팔 프리셋·팔꿈치·고개·몸통 복원(가짜 관절), 손동작·표정 대응, 장면별 후보, 출력 구조, 확인 그림 |
+| `tests/test_people.py` | 여러 명: 합성한 2인 사진, 마스크 번호, 사람 없음 |
+| `tests/test_run.py` | 한 줄 실행의 종료 코드, 출력 파일, 연속 처리 시간 |
+| `tests/test_pose_geo.py [기하 결과 폴더]` | 바닥 기준 위치 계산. sample1 바닥 점 2000개를 depth.npy 결과와 비교해 차이 중앙값 1.3cm (`MICUT--placement-decision` 저장소의 data 폴더 필요, 없으면 `tests/test_all.py`가 건너뜀) |
 
 | 도구 | 쓰임 |
 | --- | --- |
-| `review.py table` / `sheet` | 규칙을 고치기 전후 결과 비교표, 사진과 후보를 나란히 놓은 모음 그림 |
-| `eval.py labels.public.csv` | 라벨과 비교해 탐지율·판정 정확도 |
-| `make_examples.py` | 출력 형식이 바뀌었을 때 `examples/`와 문서의 JSON 블록을 실제 출력으로 갱신 |
+| `tools/review.py table` / `sheet` | 규칙을 고치기 전후 결과 비교표, 사진과 후보를 나란히 놓은 모음 그림 |
+| `tools/eval.py data/labels.public.csv` | 라벨과 비교해 탐지율·판정 정확도 |
+| `tools/make_examples.py` | 출력 형식이 바뀌었을 때 `examples/`와 문서의 JSON 블록을 실제 출력으로 갱신 |
 
 코드를 고치는 절차와 주의할 점은 [docs/dev_guide.md](docs/dev_guide.md)에 있습니다.
 
@@ -179,7 +179,7 @@ curl -L -o photos/pub_oTweoxMKdkA.jpg "https://unsplash.com/photos/oTweoxMKdkA/d
 ## 한계
 
 - **포즈 후보를 실제 미쿠에 적용해 본 적이 없습니다.** 조합을 관절 회전으로 바꾸는 엔진이 이 저장소에 없어서, 지금은 ID·범위·구조 검사와 사진 대조까지만 했습니다.
-- **프리셋 라이브러리는 노션 스냅샷을 옮긴 것**(`presets_v060.json`)입니다. 원본 파일을 받으면 교체합니다.
+- **프리셋 라이브러리는 노션 스냅샷을 옮긴 것**(`data/presets_v060.json`)입니다. 원본 파일을 받으면 교체합니다.
 - **바닥 기준 위치는 계산식 검증까지만 했습니다.** 사람이 찍힌 사진의 기하 결과가 아직 없습니다.
 - **사람이 화면에 작게 찍히거나 가려지면 사람을 찾지 못합니다.** 여러 명일 때도 작은 사람(뒤 배경 행인 등)은 대부분 목록에 안 나옵니다. 손이 작으면 손동작도 인식되지 않습니다.
 - **붙어 선 사람은 한 명을 놓치는 일이 잦습니다.** 공개 여러 명 사진 5장 중 3장에서 한 명씩 빠졌습니다. 같은 사람이 두 번 잡히는 경우는 걸러냅니다.

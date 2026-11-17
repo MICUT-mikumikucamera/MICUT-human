@@ -1,4 +1,4 @@
-"""candidates.py 검증. 실행: .venv\\Scripts\\python test_candidates.py
+"""candidates.py 검증. 실행: .venv\\Scripts\\python tests/test_candidates.py
 1) 가짜 사람: 손목을 팔 프리셋의 기본 위치에 놓으면 그 프리셋 + 파라미터 0이 나와야 함 (좌우·거울 포함)
 2) 손동작·표정 → 손가락·손목·협동 세트·표정 프리셋
 3) 장면별 기본 자세: 기하 없음 / 바닥만 / 좌석 있음 / 지지면 없음
@@ -10,6 +10,7 @@ from pathlib import Path
 
 import numpy as np
 
+import sys; sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # 저장소 루트의 모듈(pose, candidates …)을 불러옴
 import candidates as C
 
 FLOOR = {"source": "test", "floor": True, "seats": [], "walls": [], "tags": []}

@@ -1,5 +1,5 @@
 """pose.py 월드 좌표 계산 검증 (sample1 기하 결과 사용).
-실행: .venv\\Scripts\\python test_pose_geo.py [기하 결과 폴더]
+실행: .venv\\Scripts\\python tests/test_pose_geo.py [기하 결과 폴더]
       기본값 ref/MICUT--placement-decision-data = MICUT--placement-decision 저장소의 data/ 폴더와 같은 내용
 """
 import json, sys
@@ -7,9 +7,10 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
+import sys; sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # 저장소 루트의 모듈(pose, candidates …)을 불러옴
 from pose import ray_hit_floor, to_world, SOLES, L_HIP, R_HIP
 
-GEO = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).parent / "ref" / "MICUT--placement-decision-data"
+GEO = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parent.parent / "ref" / "MICUT--placement-decision-data"
 info = json.loads((GEO / "spatial_info.json").read_text(encoding="utf-8"))
 K, plane = info["camera"], info["ground_plane"]
 n, d = np.array(plane["normal_cam"]), plane["d"]
