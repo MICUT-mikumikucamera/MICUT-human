@@ -6,6 +6,7 @@ import json, subprocess, sys
 from pathlib import Path
 
 import numpy as np
+import sys; sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # 저장소 루트의 모듈(pose)을 불러옴
 from PIL import Image, ImageOps
 
 SRC = Path("photos/mp_pose.jpg")
@@ -69,3 +70,14 @@ r = subprocess.run([sys.executable, "pose.py", str(empty)], capture_output=True,
 none = json.loads((Path("out") / empty.stem / "people.json").read_text(encoding="utf-8"))
 assert r.returncode == 1 and none["status"] == "no_person" and none["people"] == [] and none["recommended_person_id"] is None
 print(f"통과: 2명 인식(p0 {ps[0]['height_ratio']}, p1 {ps[1]['height_ratio']}), 마스크 번호, 인물별 파일·후보, 사람 없음 처리")
+
+# 나란히 서거나 붙어 선 사람(공개 사진, tools/fetch_photos.py로 받음): 가리고 다시 찾기로 전원이 나오고, 바위를 사람으로 더하지 않음
+CROWD = {"pub_LfZ3hHVO9q8": 3, "pub_SnCm_7QqPNk": 2, "pub_qBwV3-33gok": 1}
+if all(Path(f"photos/{n}.jpg").exists() for n in CROWD):
+    import pose
+    for n, want in CROWD.items():
+        got = len(pose.process(f"photos/{n}.jpg", out_dir=Path("out") / "_test_crowd")[0]["people"])
+        assert got == want, f"{n}: {got}명 (기대 {want}명)"
+    print("통과: 나란히 선 3명, 붙어 선 2명, 1명 사진에서 추가 오탐 없음")
+else:
+    print("건너뜀: 여러 명 공개 사진 없음 (tools/fetch_photos.py)")

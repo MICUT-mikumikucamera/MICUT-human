@@ -26,6 +26,8 @@ HANDS = {"left": (15, 19, 17, 11, 13), "right": (16, 20, 18, 12, 14)}  # 손목,
 V_MIN_GAP = 1.2  # Victory: 검지·중지 끝 간격이 뿌리 간격의 이 배수 이상 (임시값, 붙인 사례 1장 기준)
 SAME_PERSON_IOU = 0.7  # 두 사람의 화면 범위가 이만큼 겹치면 같은 사람이 두 번 잡힌 것으로 봄. 중복은 0.89·0.92, 서로 다른 두 사람은 0.18 이하였음(공개 사진 4장)
 MAX_PEOPLE = 5  # 한 사진에서 찾을 최대 인원
+COVER_PAD = 0.25  # 찾은 사람을 가릴 때 보이는 관절의 가로 범위에 더하는 여유(어깨너비의 배수). 마스크 전체로 가리면 붙어 선 옆 사람까지 지워졌음(공개 사진 1장). 이 값 하나만 시험함
+CROP_PAD = 0.1  # 가린 사진에서 찾은 사람을 원본에서 다시 확인할 때 자르는 여유(범위 크기의 배수). 0.1·0.3 모두 진짜 3명 통과, 바위 1건 탈락
 MIN_HEIGHT_RATIO = 0.15  # 사람 높이 ÷ 사진 높이가 이보다 작으면 따라하기 대상 아님(too_small). 임시값: 0.2 근처인 V1·doubleV1·V3도 손은 찾음
 ARM_JOINTS = [11, 12, 13, 14, 15, 16]  # 어깨·팔꿈치·손목. 절반 넘게 안 보이면 따라하기 대상 아님(low_visibility)
 EXPR_MIN = 0.3  # 표정 점수 최고값이 이보다 낮으면 neutral (임시값, 실제 사진으로 조정 필요)
@@ -118,6 +120,83 @@ def detect(img):
         # 마스크는 landmarker 메모리를 가리킴 → 닫히기 전에 복사 (안 하면 segfault)
         return [(l, wl, m.numpy_view().squeeze().copy())
                 for l, wl, m in zip(r.pose_landmarks, r.pose_world_landmarks, r.segmentation_masks or [])]
+
+
+def observe(dets, size, part=None):
+    """detect() 결과 → 사람별 dict(uv 픽셀, vis, presence, mp_world, mask, box = 화면에서 차지하는 범위).
+    part = 사진의 일부를 잘라 찾았을 때 그 조각의 위치 [x0, y0, x1, y1] → 관절·마스크를 사진 전체 좌표로 옮김."""
+    w, h = size
+    x0, y0, x1, y1 = part or (0, 0, w, h)
+    out = []
+    for lms, wlms, mask in dets:
+        uv = np.array([[x0 + p.x * (x1 - x0), y0 + p.y * (y1 - y0)] for p in lms])  # 정규화 좌표 → 픽셀 (micut-depth와 같은 연속 좌표)
+        if part:
+            whole = np.zeros((h, w), np.float32)
+            whole[y0:y1, x0:x1] = np.asarray(Image.fromarray(mask).resize((x1 - x0, y1 - y0)))
+            mask = whole
+        rows = np.where((mask > 0.5).any(1))[0]
+        cols = np.where((mask > 0.5).any(0))[0]
+        # 범위: 마스크(없으면 화면 안 관절)
+        box = ([cols[0], rows[0], cols[-1] + 1, rows[-1] + 1] if len(rows) else
+               np.r_[uv.min(0).clip(0, [w, h]), uv.max(0).clip(0, [w, h])].tolist())
+        out.append({"uv": uv, "vis": np.array([p.visibility for p in lms]), "presence": [p.presence for p in lms],
+                    "mp_world": np.array([[p.x, p.y, p.z] for p in wlms]), "mask": mask, "rows": rows,
+                    "box": [float(b) for b in box]})
+    return out
+
+
+def overlap(a, b):
+    """두 범위의 겹침(IoU)."""
+    iw, ih = min(a[2], b[2]) - max(a[0], b[0]), min(a[3], b[3]) - max(a[1], b[1])
+    inter = max(iw, 0) * max(ih, 0)
+    return inter / ((a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter)
+
+
+def unique(kept, found):
+    """found 중 kept(와 서로)와 겹치지 않는 사람만. 같은 사람이 두 번 잡히는 경우가 있음(손 흔드는 사진: 범위가 87% 겹치는
+    두 결과) → 겹치면 관절이 더 잘 보이는 쪽만."""
+    add = []
+    for p in sorted(found, key=lambda p: -p["vis"].mean()):
+        if all(overlap(p["box"], q["box"]) < SAME_PERSON_IOU for q in kept + add):
+            add.append(p)
+    return add
+
+
+def cover(img, people):
+    """찾은 사람을 회색으로 가린 사진. 마스크 중 그 사람의 보이는 관절 가로 범위(+여유) 안쪽만 가림."""
+    a = np.asarray(img).copy()
+    for p in people:
+        seen = p["uv"][p["vis"] > FEET_MIN_VIS]
+        if not len(seen):
+            continue
+        pad = COVER_PAD * np.linalg.norm(p["uv"][11] - p["uv"][12])
+        m = p["mask"] > 0.3
+        m[:, :max(int(seen[:, 0].min() - pad), 0)] = False
+        m[:, max(int(seen[:, 0].max() + pad), 0):] = False
+        a[m] = 127
+    return Image.fromarray(a)
+
+
+def find_people(img, full, s):
+    """사진 속 사람 전부(중복 제거). img = 작업 크기 사진, full = 원본 해상도, s = img/full 배율.
+    MediaPipe는 나란히 서거나 붙어 선 사람을 한 번에 다 못 잡음(공개 여러 명 사진 5장 중 3장) → 찾은 사람을 가리고 다시 찾기를
+    새 사람이 안 나올 때까지 반복. 가린 사진에서는 바위가 사람으로 잡힌 적이 있어, 가리지 않은 원본에서 그 자리만 잘라
+    다시 찾았을 때도 나오는 사람만 받고 관절·마스크도 그 결과를 씀."""
+    w, h = img.size
+    people = unique([], observe(detect(img), img.size))
+    while people and len(people) < MAX_PEOPLE:
+        new = []
+        for c in unique(people, observe(detect(cover(img, people)), img.size)):
+            x0, y0, x1, y1 = c["box"]
+            px, py = (x1 - x0) * CROP_PAD, (y1 - y0) * CROP_PAD
+            part = [int(max(x0 - px, 0)), int(max(y0 - py, 0)), int(min(x1 + px, w)), int(min(y1 + py, h))]
+            again = observe(detect(full.crop([round(v / s) for v in part])), img.size, part)
+            again.sort(key=lambda p: -overlap(p["box"], c["box"]))
+            new += unique(people + new, again[:1])
+        if not new:
+            break
+        people += new
+    return people[:MAX_PEOPLE]
 
 
 TIP, PIP, MCP = [8, 12, 16, 20], [6, 10, 14, 18], [5, 9, 13, 17]  # 손 랜드마크: 검지·중지·약지·새끼
@@ -281,11 +360,11 @@ def process(image=None, geo=None, job_id=None, out_dir=None):
                "status": "ok", "people": [], "recommended_person_id": None,
                "policy": {"min_height_ratio": MIN_HEIGHT_RATIO, "min_joint_visibility": FEET_MIN_VIS}}
     try:
-        dets = detect(img)
+        people = find_people(img, full, s)
     except Exception:
         dump("people.json", {**listing, "status": "detection_failed"})
         raise
-    if not dets:
+    if not people:
         result.update(user=None, error="no_person")
         dump("pose_info.json", result)
         listing["status"] = "no_person"
@@ -293,18 +372,13 @@ def process(image=None, geo=None, job_id=None, out_dir=None):
         print(f"저장: {out_dir}  사람 탐지 안 됨 (people.json status no_person, pose_info.json error)")
         return listing, out_dir
 
-    people = []
-    for lms, wlms, mask in dets:
-        uv = np.array([[p.x * w, p.y * h] for p in lms])  # 정규화 좌표 → 픽셀 (micut-depth와 같은 연속 좌표)
-        vis = np.array([p.visibility for p in lms])
-        mp_world = np.array([[p.x, p.y, p.z] for p in wlms])
-        rows = np.where((mask > 0.5).any(1))[0]
-        cols = np.where((mask > 0.5).any(0))[0]
+    for p in people:
+        uv, vis, mp_world, rows = p["uv"], p["vis"], p["mp_world"], p["rows"]
         sole_y = uv[SOLES, 1].max()
 
         user = {
             "joints": [{"id": i, "name": NAMES[i], "px": uv[i].round(1).tolist(),
-                        "visibility": round(float(vis[i]), 3), "presence": round(float(lms[i].presence), 3),
+                        "visibility": round(float(vis[i]), 3), "presence": round(float(p["presence"][i]), 3),
                         "mp_world": mp_world[i].round(4).tolist()} for i in range(33)],
             "joints_note": {"px": f"{w}x{h} 이미지 픽셀 (u 오른쪽, v 아래)",
                             "mp_world": "MediaPipe pose_world_landmarks 원본: m, 원점 = 양 엉덩이 중앙, "
@@ -325,20 +399,8 @@ def process(image=None, geo=None, job_id=None, out_dir=None):
                                    "또는 null, mp_gesture = MediaPipe 기본 분류기 결과(참고용, 불안정), fingers = 손가락별 펴짐, "
                                    "raised = 손목이 어깨보다 위, two_hand_heart = 양손 하트. "
                                    "face.preset은 VRM 1.0 표정 이름(happy/surprised/angry/sad/neutral). 규칙·임계값은 임시")
-        # 화면에서 차지하는 범위: 마스크(없으면 화면 안 관절)
-        box = ([cols[0], rows[0], cols[-1] + 1, rows[-1] + 1] if len(rows) else
-               np.r_[uv.min(0).clip(0, [w, h]), uv.max(0).clip(0, [w, h])].tolist())
-        people.append({"user": user, "uv": uv, "vis": vis, "mask": mask, "box": [float(b) for b in box]})
-    # 같은 사람이 두 번 잡히는 경우가 있음(손 흔드는 사진: 범위가 87% 겹치는 두 결과) → 겹치면 관절이 더 잘 보이는 쪽만
-    def overlap(a, b):
-        iw, ih = min(a[2], b[2]) - max(a[0], b[0]), min(a[3], b[3]) - max(a[1], b[1])
-        inter = max(iw, 0) * max(ih, 0)
-        return inter / ((a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter)
-    kept = []
-    for p in sorted(people, key=lambda p: -p["vis"].mean()):
-        if all(overlap(p["box"], q["box"]) < SAME_PERSON_IOU for q in kept):
-            kept.append(p)
-    people = sorted(kept, key=lambda p: p["box"][1] - p["box"][3])  # 화면에서 큰 사람부터 p0, p1, ...
+        p["user"] = user
+    people = sorted(people, key=lambda p: p["box"][1] - p["box"][3])  # 화면에서 큰 사람부터 p0, p1, ...
 
     (out_dir / "people").mkdir(exist_ok=True)
     for old in (out_dir / "people").glob("p*.json"):
