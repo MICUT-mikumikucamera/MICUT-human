@@ -134,9 +134,10 @@ def describe(c):
 def sheet(panels, cols=None):
     cols = cols or len(panels)
     rows = -(-len(panels) // cols)
-    out = Image.new("RGB", (W * cols, H * rows), (255, 255, 255))
+    w = panels[0].width if panels else W
+    out = Image.new("RGB", (w * cols, H * rows), (255, 255, 255))
     for i, p in enumerate(panels):
-        out.paste(p, (W * (i % cols), H * (i // cols)))
+        out.paste(p, (w * (i % cols), H * (i // cols)))
     return out
 
 

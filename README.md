@@ -5,7 +5,7 @@
 1. **사람 인식** (`pose.py`): 사진 속 사람 전원의 관절 33개, 발 위치·화면상 키, 손동작, 표정, 인물 목록. 석훈님 기하 결과(`micut-depth`)가 있으면 바닥 기준 사용자 위치도 계산합니다.
 2. **미쿠 포즈 후보** (`candidates.py`): 사람 관측과 장면에 맞는 미쿠 포즈 후보 최대 5개. 임성진님 프리셋 라이브러리 v0.6.0의 조합 형식(`micut-pose-combo/0.6`)으로 내보냅니다. 위치는 넣지 않습니다(배치 담당).
 
-팀에 보내는 JSON 형식 설명은 [docs/pose_json.md](docs/pose_json.md), 남은 일은 [docs/todo.md](docs/todo.md)에 있습니다.
+팀에 보내는 JSON 형식 설명은 [docs/pose_json.md](docs/pose_json.md), 남은 일은 [docs/todo.md](docs/todo.md), 코드를 이어서 고치는 방법은 [docs/dev_guide.md](docs/dev_guide.md)에 있습니다.
 
 - 좌표 규칙은 `micut-depth/pipeline.py`와 같습니다. 같은 사진이면 관절 픽셀이 `depth.npy`와 그대로 겹칩니다.
   - EXIF 회전 적용 → 긴 변 1024px로 축소
@@ -139,17 +139,27 @@ curl -L -o photos/pub_oTweoxMKdkA.jpg "https://unsplash.com/photos/oTweoxMKdkA/d
 - 여러 명이면 화면에서 큰 사람부터 `p0`, `p1` … 입니다. 사람 높이가 사진 높이의 15% 미만이거나 팔 관절이 절반 넘게 가려진 사람은 따라하기 대상에서 뺍니다(`eligible: false`).
 - 판정 기준값(손가락 각도 37도, V 벌림 1.2배, 하트 거리 손바닥 0.6배, 표정 0.3, 사람 크기 15%)은 임시값입니다. 사진을 더 모아 조정할 예정입니다.
 
-## 테스트
+## 테스트와 개발 도구
 
 ```
-.venv\Scripts\python test_run.py            # 한 줄 실행: 종료 코드, 출력 파일, 연속 처리 시간 (photos/mp_pose.jpg 필요)
-.venv\Scripts\python test_candidates.py     # 포즈 후보: 팔 프리셋·팔꿈치·고개·몸통 복원, 손동작·표정 대응, 장면별 기본 자세, 확인 그림
-.venv\Scripts\python test_people.py         # 여러 명: 합성한 2인 사진, 마스크 번호, 사람 없음 (photos/mp_pose.jpg 필요)
-.venv\Scripts\python test_pose_geo.py <MICUT--placement-decision 저장소>/data   # 바닥 기준 위치 계산
-.venv\Scripts\python eval.py labels.public.csv --split test   # 라벨과 비교해 탐지율·판정 정확도 출력 (사진은 docs/photo_sources.md의 URL에서 받음)
+.venv\Scripts\python fetch_photos.py        # 테스트·평가용 공개 사진 32장을 photos/로 (출처: docs/photo_sources.md)
+.venv\Scripts\python test_all.py            # 테스트 전부
 ```
 
-- `test_pose_geo.py`: sample1 기하 결과의 바닥 점 2000개를 depth.npy 결과와 비교했을 때 차이 중앙값 1.3cm. 위치·방향을 알고 있는 가짜 사람도 복원합니다.
+| 테스트 | 확인하는 것 |
+| --- | --- |
+| `test_candidates.py` | 팔 프리셋·팔꿈치·고개·몸통 복원(가짜 관절), 손동작·표정 대응, 장면별 후보, 출력 구조, 확인 그림 |
+| `test_people.py` | 여러 명: 합성한 2인 사진, 마스크 번호, 사람 없음 |
+| `test_run.py` | 한 줄 실행의 종료 코드, 출력 파일, 연속 처리 시간 |
+| `test_pose_geo.py [기하 결과 폴더]` | 바닥 기준 위치 계산. sample1 바닥 점 2000개를 depth.npy 결과와 비교해 차이 중앙값 1.3cm (`MICUT--placement-decision` 저장소의 data 폴더 필요, 없으면 `test_all.py`가 건너뜀) |
+
+| 도구 | 쓰임 |
+| --- | --- |
+| `review.py table` / `sheet` | 규칙을 고치기 전후 결과 비교표, 사진과 후보를 나란히 놓은 모음 그림 |
+| `eval.py labels.public.csv` | 라벨과 비교해 탐지율·판정 정확도 |
+| `make_examples.py` | 출력 형식이 바뀌었을 때 `examples/`와 문서의 JSON 블록을 실제 출력으로 갱신 |
+
+코드를 고치는 절차와 주의할 점은 [docs/dev_guide.md](docs/dev_guide.md)에 있습니다.
 
 ## 확인된 수준
 

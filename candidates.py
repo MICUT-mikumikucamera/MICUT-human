@@ -3,7 +3,8 @@
 사용:
   .venv\\Scripts\\python candidates.py out\\<이름>                  # 사람 따라하기 + 저장 조합 (장면 정보 없으면 바닥 서기 가정)
   .venv\\Scripts\\python candidates.py out\\<이름> --geo <기하 폴더>  # 좌석 높이에 맞는 앉기 후보 추가
-  옵션: --solo(사람 무시) --mirror(거울처럼 좌우 반전) --person p1(여러 명일 때) --tags sea,night(장면 태그 수동 지정)
+  옵션: --solo(사람 무시) --mirror(거울처럼 좌우 반전) --person p1(여러 명일 때) --tags sea,night(장면 태그 수동 추가)
+코드 읽는 순서: generate() → GENERATORS의 함수들 → from_human() → fit_arm(). 고치는 절차는 docs/dev_guide.md
 포즈 표현은 프리셋 라이브러리 v0.6.0 조합 형식(micut-pose-combo/0.6). 위치는 넣지 않음(배치 담당).
 형식 설명: docs/pose_json.md
 """
@@ -89,6 +90,14 @@ def body_frame(P):
     return np.array([left, up, np.cross(left, up)]), sh, hip
 
 
+def miku_scale(P):
+    """사람 → 미쿠 크기 배율. 몸통 길이 기준 하나만 씀. 팔 길이로 맞추면 안 됨: MediaPipe가 잰 팔 길이는 0.26~0.56m로
+    흔들려서(카메라 쪽으로 뻗거나 인식이 흔들릴 때) 굽힌 팔이 옆으로 쭉 편 팔로 부풀려짐(손 흔드는 사진 실측).
+    몸통 기준이면 화면에서 보이는 손 위치가 그대로 유지됨."""
+    _, sh_mid, hip_mid = body_frame(P)
+    return MIKU_ARM_M / (ARM_PER_TORSO * np.linalg.norm(sh_mid - hip_mid))
+
+
 def elbow_axis(v, pole, out=1):
     """팔꿈치 방향 계산의 공통 부분(candidates·preview가 같이 씀). v = 어깨→손, pole = 프리셋의 팔꿈치 기본 방향.
     반환: (v 단위벡터, v에 수직인 기본 팔꿈치 방향, 부호). elbow 파라미터 = 기본 방향에서 v 둘레로 돈 각도이고,
@@ -103,10 +112,7 @@ def fit_arm(P, side, gesture=None, elbow_ok=True):
     """사람 한쪽 팔 → 가장 가까운 팔 프리셋 + 파라미터. 반환 (preset_id, params, residual_m)."""
     F, sh_mid, hip_mid = body_frame(P)
     s, e, w = ARM[side]
-    # 사람 → 미쿠 크기: 몸통 길이 기준 하나만 씀. 팔 길이로 맞추면 안 됨: MediaPipe가 잰 팔 길이는 0.26~0.56m로
-    # 흔들려서(카메라 쪽으로 뻗거나 인식이 흔들릴 때) 굽힌 팔이 옆으로 쭉 편 팔로 부풀려짐(손 흔드는 사진 실측).
-    # 몸통 기준이면 화면에서 보이는 손 위치가 그대로 유지됨
-    k = MIKU_ARM_M / (ARM_PER_TORSO * np.linalg.norm(sh_mid - hip_mid))
+    k = miku_scale(P)
     # 가슴·엉덩이 기준점은 미쿠 몸에서 어깨 중점 아래로 얼마인지(miku_body.json)로 잡음. 팔은 어깨에 달려 있어서
     # 손 높이는 어깨에서 재야 맞음. 사람 엉덩이 관절을 그대로 쓰면 미쿠 몸통이 팔에 비해 길어서 허리 손(A12)이 안 맞음
     drop = lambda key: (BODY["shoulder_y"] - BODY[key]) / k * F[1]
@@ -148,20 +154,19 @@ def fit_arm(P, side, gesture=None, elbow_ok=True):
         if best is None or cost < best[0]:
             best = (cost, pid, a, rng, p, r, res)
     _, pid, a, rng, p, r, res = best
-    if True:
-        params = {"up": round(float(p[1]), 3), "side": round(float(p[0]), 3), "fwd": round(float(p[2]), 3)}
-        if abs(r) >= 0.005:
-            params["reach"] = round(r, 2)
-        if elbow_ok:
-            # 팔꿈치 방향: 관측 팔꿈치가 프리셋 기본 방향에서 어깨→손 축 둘레로 얼마나 돌았는지
-            flip = [-1, 1, 1] if side == "right" else [1, 1, 1]
-            vh, u, sign = elbow_axis(F @ (P[w] - P[s]) * flip, np.array(a["pole"], float))
-            el = F @ (P[e] - P[s]) * flip
-            el = el - (el @ vh) * vh
-            if np.linalg.norm(el) * k >= ELBOW_MIN_BEND:
-                deg = np.degrees(np.arctan2(np.cross(vh, u) @ el, u @ el)) * sign
-                params["elbow"] = int(round(float(np.clip(deg, *rng["elbow"]))))
-        return pid, params, res
+    params = {"up": round(float(p[1]), 3), "side": round(float(p[0]), 3), "fwd": round(float(p[2]), 3)}
+    if abs(r) >= 0.005:
+        params["reach"] = round(r, 2)
+    if elbow_ok:
+        # 팔꿈치 방향: 관측 팔꿈치가 프리셋 기본 방향에서 어깨→손 축 둘레로 얼마나 돌았는지
+        flip = [-1, 1, 1] if side == "right" else [1, 1, 1]
+        vh, u, sign = elbow_axis(F @ (P[w] - P[s]) * flip, np.array(a["pole"], float))
+        el = F @ (P[e] - P[s]) * flip
+        el = el - (el @ vh) * vh
+        if np.linalg.norm(el) * k >= ELBOW_MIN_BEND:
+            deg = np.degrees(np.arctan2(np.cross(vh, u) @ el, u @ el)) * sign
+            params["elbow"] = int(round(float(np.clip(deg, *rng["elbow"]))))
+    return pid, params, res
 
 
 def is_sitting(P, vis):
@@ -176,6 +181,41 @@ def is_sitting(P, vis):
 def limits(part, pid):
     c = LIB[part][pid]["control"]
     return c["min"], c["max"]
+
+
+def hands_together(P):
+    """두 손을 모은 자세면 협동 세트(가슴 앞 C04 / 골반 앞 C05) 조합 조각, 아니면 None.
+    팔을 한쪽씩 따로 맞추면 모은 손이 양옆으로 벌어져 나와서 세트로 표현함."""
+    F, sh_mid, _ = body_frame(P)
+    k = miku_scale(P)
+    gap = float(np.linalg.norm(P[15] - P[16])) * k
+    hand_y = BODY["shoulder_y"] - float(F[1] @ (sh_mid - (P[15] + P[16]) / 2)) * k   # 미쿠 몸에서의 손 높이
+    if gap > HANDS_TOGETHER_M or hand_y >= BODY["shoulder_y"]:   # 머리 위로 모은 손(머리 위 하트 등)은 해당 세트가 없어 팔을 따로 맞춤
+        return None
+    y04 = BODY["chest_anchor_y"] + LIB["arms"]["A08"]["offset"][1]   # 두 세트의 기본 손 높이 중 가까운 쪽
+    y05 = BODY["shoulder_y"] + LIB["arms"]["A01"]["offset"][1]
+    cid = "C05" if hand_y < (y04 + y05) / 2 else "C04"
+    lo, hi = next((c["min"], c["max"]) for c in LIB["coop"][cid]["controls"] if c["key"] == "gap")
+    return {"coop": {"id": cid, "params": {"gap": round(float(np.clip(gap, lo, hi)), 3)}}}
+
+
+def posture_of(P, face, mirror):
+    """몸통 옆 기울임(T07)·고개(N01~N03) 조합 조각. 화면에서 보이는 모습 기준(미쿠가 카메라를 본다고 가정):
+    화면 오른쪽 = 미쿠 왼쪽 = +. 몸통 앞뒤 숙임(T06)은 MediaPipe 깊이에 좌우돼서 안 옮김.
+    부호(+ = 왼쪽, N03 + = 위)는 라이브러리 dirs 순서로 가정한 것 → 엔진에서 확인 필요."""
+    posture, m = {}, (-1 if mirror else 1)
+    up = body_frame(P)[0][1]
+    lean = float(np.degrees(np.arctan2(up[0], -up[1]))) * m
+    lean = float(np.clip(lean, *limits("torso", "T07"))) if abs(lean) >= ANGLE_MIN_DEG else 0.0
+    if lean:
+        posture["torso"] = {"T07": int(round(lean))}
+    hd = face.get("head_deg")
+    if hd:
+        head = {"N01": hd["yaw"] * m, "N02": hd["roll"] * m - lean, "N03": hd["pitch"]}   # 고개 기울임은 몸통 기울임을 뺀 나머지
+        head = {k: int(round(float(np.clip(v, *limits("head", k))))) for k, v in head.items() if abs(v) >= ANGLE_MIN_DEG}
+        if head:
+            posture["head"] = head
+    return posture
 
 
 def from_human(user, scene, mirror):
@@ -211,21 +251,12 @@ def from_human(user, scene, mirror):
             names.append(f"{'왼손' if side == 'left' else '오른손'} {g}")
     seen = [hands[src[s]]["gesture"] for s in ("left", "right")]
     hint = next((RELATED[g][0] for g in ("Victory", "Open_Palm") if g in seen), None)
-    # 두 손을 모은 자세: 손목 사이가 가까우면 협동 세트(가슴 앞 C04 / 골반 앞 C05). 팔을 따로 맞추면 손이 양옆으로 벌어져 나옴
-    if all(v == "copied" for v in observed.values()) and not any(seen):
-        F, sh_mid, hip_mid = body_frame(P)
-        k = MIKU_ARM_M / (ARM_PER_TORSO * np.linalg.norm(sh_mid - hip_mid))
-        gap = float(np.linalg.norm(P[15] - P[16])) * k
-        hand_y = BODY["shoulder_y"] - float(F[1] @ (sh_mid - (P[15] + P[16]) / 2)) * k   # 미쿠 몸에서의 손 높이
-        if gap <= HANDS_TOGETHER_M and hand_y < BODY["shoulder_y"]:   # 머리 위로 모은 손(머리 위 하트 등)은 해당 세트가 없어 팔을 따로 맞춤
-            y04 = BODY["chest_anchor_y"] + LIB["arms"]["A08"]["offset"][1]   # 두 세트의 기본 손 높이 중 가까운 쪽
-            y05 = BODY["shoulder_y"] + LIB["arms"]["A01"]["offset"][1]
-            cid = "C05" if hand_y < (y04 + y05) / 2 else "C04"
-            lo, hi = next((c["min"], c["max"]) for c in LIB["coop"][cid]["controls"] if c["key"] == "gap")
-            upper = {"coop": {"id": cid, "params": {"gap": round(float(np.clip(gap, lo, hi)), 3)}}}
-            observed = {"left_arm": "coop", "right_arm": "coop"}
-            fidelity, residuals = {}, []
-            preserve, names = [{"side": "both", "part": "coop", "gesture": "hands_together"}], ["두 손 모음"]
+    together = hands_together(P) if all(v == "copied" for v in observed.values()) and not any(seen) else None
+    if together:
+        upper = together
+        observed = {"left_arm": "coop", "right_arm": "coop"}
+        fidelity, residuals = {}, []
+        preserve, names = [{"side": "both", "part": "coop", "gesture": "hands_together"}], ["두 손 모음"]
     if hands["two_hand_heart"]:  # 양손 관계가 핵심 → 협동 세트가 양팔·손을 소유
         upper = {"coop": {"id": "C01", "params": {}}}
         observed = {"left_arm": "coop", "right_arm": "coop"}
@@ -234,22 +265,7 @@ def from_human(user, scene, mirror):
     if "wrists" in upper and not upper["wrists"]:
         del upper["wrists"]
 
-    # 몸통 옆 기울임(T07)·고개(N01~N03). 화면에서 보이는 모습 기준(미쿠가 카메라를 본다고 가정): 화면 오른쪽 = 미쿠 왼쪽 = +.
-    # 몸통 앞뒤 숙임(T06)은 MediaPipe 깊이에 좌우돼서 안 옮김. 부호(+ = 왼쪽, N03 + = 위)는 라이브러리 dirs 순서로 가정
-    posture = {}
-    up = body_frame(P)[0][1]
-    lean = float(np.degrees(np.arctan2(up[0], -up[1]))) * (-1 if mirror else 1)
-    lean = float(np.clip(lean, *limits("torso", "T07"))) if abs(lean) >= ANGLE_MIN_DEG else 0.0
-    if lean:
-        posture["torso"] = {"T07": int(round(lean))}
-    hd = face.get("head_deg")
-    if hd:
-        m = -1 if mirror else 1
-        head = {"N01": hd["yaw"] * m, "N02": hd["roll"] * m - lean, "N03": hd["pitch"]}   # 고개 기울임은 몸통 기울임을 뺀 나머지
-        head = {k: int(round(float(np.clip(v, *limits("head", k))))) for k, v in head.items() if abs(v) >= ANGLE_MIN_DEG}
-        if head:
-            posture["head"] = head
-
+    posture = posture_of(P, face, mirror)
     happy = (face.get("scores") or {}).get("happy", 0)
     expr = ("E11" if happy >= HAPPY_BIG else "E01") if face["preset"] == "happy" else EXPRESSION.get(face["preset"], "E00")
     sitting = is_sitting(P, vis)
@@ -310,8 +326,8 @@ def from_presets(user, scene, mirror):
 
 
 def from_song(user, scene, mirror):
-    """노래 상징 포즈: 장면 태그와 겹치는 곡의 저장 조합. 태그 표는 song_poses.json (초안).
-    장면 태그는 지금 --tags로만 들어옴. 자동 태그는 scene_tags.py에서 채울 예정."""
+    """노래 상징 포즈: 장면 태그와 겹치는 곡의 저장 조합. 태그 표는 song_poses.json (초안, 15곡 중 3곡만 채움).
+    장면 태그 = scene_tags.py가 기하 결과에서 붙인 것(seat·wall·indoor) + --tags로 수동 추가한 것."""
     out = []
     for cid, song in SONGS["songs"].items():
         hit = sorted(set(song["tags"]) & set(scene["tags"]))
@@ -323,9 +339,10 @@ def from_song(user, scene, mirror):
 
 
 def from_scene(user, scene, mirror):
-    """(뼈대) 배경·상황에 맞는 포즈: 사람과 다른 포즈, 물체와 상호작용하는 포즈.
-    입력: user = 사람 관측(없으면 None), scene = load_scene 결과(floor, seats, tags).
-    반환: 다른 생성기와 같은 후보 목록(source "scene"). 규칙 또는 LLM으로 채움 → docs/todo.md 1번."""
+    """(빈 틀) 배경·상황에 맞는 포즈: 물체와 상호작용하는 포즈, LLM이 고른 조합 등.
+    입력: user = 사람 관측(people/pN.json 내용, 없으면 None), scene = load_scene 결과(floor, seats, walls, tags).
+    반환: 후보 dict 목록. 필수 키는 preset_candidate()가 만드는 것과 같고 source는 "scene".
+    combo의 ID는 generate()가 check_ids로 검사함. 채우는 방법 → docs/todo.md 1번."""
     return []
 
 
@@ -346,6 +363,7 @@ def check_ids(combo):
 
 
 def generate(user, scene, mirror=False, job_id=None, person_id=None):
+    """user = 사람 관측(people/pN.json 내용) 또는 None, scene = load_scene 결과 → pose_candidates.json 내용."""
     cands = [c for g in GENERATORS for c in g(user, scene, mirror)] if bases_for(scene) else []
     # 고르기: 종류(출처·관계)마다 최고 1개를 먼저 넣고 남는 자리를 점수순으로 → 따라하기 변형만으로 5개가 차지 않게
     cands = sorted(cands, key=lambda c: -c["score"])   # 같은 점수는 생성기 순서 유지
