@@ -502,20 +502,32 @@
 
 ## 실행 방법과 종료 코드 (통합 스크립트·BE용)
 
+앱에서 따라 할 사람을 고르는 흐름(백엔드 연결 형식 2026-11-18 초안)에 맞춰 **두 단계로 나눠 부름**. 두 단계는 같은 결과 폴더(`--out`)를 씀.
+
 ```
-python run_human.py --photo <원본 사진> --out <결과 폴더> [--geo <같은 사진의 기하 결과 폴더>] [--job-id <작업 ID>]
+# 1단계: 인식만 → people.json을 백엔드로 (앱이 인물 선택 화면을 그림)
+python run_human.py --stage people --photo <원본 사진> --out <결과 폴더> [--geo <기하 결과 폴더>] [--job-id <작업 ID>]
+
+# 2단계: 사용자가 고른 뒤 후보 생성 (인식을 다시 하지 않음)
+python run_human.py --stage candidates --out <같은 결과 폴더> --person p0 [--geo <기하 결과 폴더>] [--job-id <작업 ID>]   # 따라하기
+python run_human.py --stage candidates --out <같은 결과 폴더> --solo   [--geo …] [--job-id …]                            # 따라하지 않기
+
+# (테스트·데모용) 두 단계를 한 번에, 추천 인물 자동 선택
+python run_human.py --photo <원본 사진> --out <결과 폴더> [--geo …] [--job-id …]
 ```
 
-기하 단계 뒤에 한 번 부르면 인물 목록·포즈 후보·확인 그림이 결과 폴더에 생김. `--geo`를 주면 카메라·바닥은 기하 결과를 쓰고 손·얼굴은 원본 해상도에서 인식함(사진과 기하 결과의 작업 해상도가 같아야 함).
+- **선택 화면을 띄울지**: `people.json`의 `recommended_person_id`가 `null`이면(사람이 없거나 전원 너무 작음·가려짐) 선택 없이 바로 `--solo`. 아니면 선택 화면을 띄우고 고른 결과를 `--person pN` 또는 `--solo`로 넘김. 고를 수 있는 사람은 `eligible: true`인 사람만.
+- `--geo`: 1단계는 기하 결과가 있으면 바닥 기준 위치(`world`)를 계산하고, 없어도 됨(기하와 동시에 돌려도 됨). 2단계는 기하 결과가 있어야 좌석·벽에 맞는 후보가 나옴. 사진과 기하 결과의 작업 해상도가 같아야 함.
 
 | 종료 코드 | 뜻 | 마지막 출력 줄 | BE 에러 코드(제안) |
 | --- | --- | --- | --- |
-| 0 | 후보 1개 이상. **사람이 없어도 0**(단독샷 후보를 만듦) | `RESULT people=ok person=p0 candidates=5 failure=none` / `RESULT people=no_person person=none …` | 없음(다음 단계로) |
-| 2 | 후보 없음: 서거나 앉을 곳을 못 찾음 | `… candidates=0 failure=NO_SUPPORT` | `NO_VALID_CANDIDATE` |
-| 1 | 그 밖의 오류(파일 없음, 사진·기하 크기 불일치, 인식 처리 실패) | 없음(표준 오류에 내용) | `RENDER_FAILED`("사람 인식 단계에서 실패") 또는 `INTERNAL_ERROR` |
+| 0 | 1단계: 인식 끝. **사람이 없어도 0** | `RESULT people=ok count=2 recommended=p0` / `RESULT people=no_person count=0 recommended=none` | 없음 |
+| 0 | 2단계: 후보 1개 이상 | `RESULT people=ok person=p0 candidates=5 failure=none` / `… person=none …`(solo) | 없음(다음 단계로) |
+| 2 | 2단계: 후보 없음(서거나 앉을 곳을 못 찾음) | `… candidates=0 failure=NO_SUPPORT` | `NO_VALID_CANDIDATE` |
+| 1 | 그 밖의 오류(파일 없음, 없는 인물, 사진·기하 크기 불일치, 인식 처리 실패) | 없음(표준 오류에 내용) | `INTERNAL_ERROR` |
 
-- 사람이 없는 사진을 실패로 돌려보낼지(`PERSON_NOT_FOUND`), 단독샷으로 진행할지는 앱·PM 결정. 지금은 진행하는 쪽이고, 판단에 필요한 값은 `people.json`의 `status`.
-- 처리 시간(노트북 CPU): 첫 실행 약 3초(모델 읽기 포함), 같은 프로세스에서 이어서 부르면 장당 약 0.7초. 서버에 상주시키려면 `run_human.run()`을 함수로 호출.
+- 사람이 없으면 실패가 아니라 단독샷으로 진행하므로 `PERSON_NOT_FOUND`·`FOOT_LOW_CONFIDENCE`는 이 단계에서 내지 않음.
+- 처리 시간(노트북 CPU): 첫 실행 약 3초(모델 읽기 포함), 같은 프로세스에서 이어서 부르면 장당 약 0.7초. 서버에 상주시키려면 `run_human.detect_people()`, `run_human.make_candidates()`를 함수로 호출.
 - BE가 받는 crop 좌표는 지금 AI 스크립트에 전달되지 않아서 쓰지 않음. `bbox_norm`은 사진 전체 기준.
 
 ## 받는 파트와 확인할 사항
@@ -548,4 +560,5 @@ python run_human.py --photo <원본 사진> --out <결과 폴더> [--geo <같은
 | 11/16 | people 0.1 / pose_candidates 0.2 | 인물 목록·선택 형식, 포즈 후보를 프리셋 조합 형식으로 정리 | 미확정 (배치·프론트 확인 대기) |
 | 11/17 | 같은 버전 | 후보에 `relation`(same/pair), 장면 태그 자동 부여(seat·wall·indoor), 벽 기대기 조합과 `requires.surface_ids`, 종류별 1개 우선 선택, 두 손 모음 → C04·C05 | 구현됨 |
 | 11/17 | 같은 버전 | 따라하기 후보에 `elbow`·`torso.T07`·`head.N01~N03` 추가, 인물 상세에 `face.head_deg`, 한 줄 실행 `run_human.py`와 종료 코드, 확인 그림 `pose_candidates_check.jpg` | 구현됨 · 부호 가정은 엔진 확인 필요 |
+| 11/19 | 같은 버전 | 실행을 두 단계로 분리(`--stage people` → 앱에서 인물 선택 → `--stage candidates --person pN \| --solo`), 고를 사람이 없으면 solo | 구현됨 · 백엔드 연결 형식 11/18 초안 기준 |
 | 11/16 | 같은 버전, 1차 구현 | 코드 출력에 맞춰 수정: `scene`, `requires.seat_ids`·`wall`, source에 song·scene, `reach` 파라미터, confidence 정의, 변환 규칙 구체화 | 구현됨 · 필드명 미확정 |

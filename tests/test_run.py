@@ -1,5 +1,5 @@
 """run_human.py(한 줄 실행) 검증. 실행: .venv\\Scripts\\python tests/test_run.py   (photos/mp_pose.jpg 필요)
-사람 있음 / 사람 없음 / 지지면 없음 / 입력 오류의 종료 코드와 출력 파일, 연속 처리 시간.
+사람 있음 / 두 단계 분리 / 사람 없음 / 지지면 없음 / 입력 오류의 종료 코드와 출력 파일, 연속 처리 시간.
 """
 import json, shutil, subprocess, sys, time
 from pathlib import Path
@@ -33,6 +33,22 @@ assert last == "RESULT people=ok person=p0 candidates=5 failure=none", last
 assert all((d / f).exists() for f in FILES + ["people/p0.json", "people_mask.png", "pose_info.json", "pose_check.jpg"])
 assert load(d, "people.json")["job_id"] == load(d, "pose_candidates.json")["job_id"] == "j_test"
 assert load(d, "pose_candidates.json")["candidates"][0]["source"] == "human"
+
+# 1-1) 두 단계로 나눠 실행: 인식만 → (앱에서 선택) → 후보만. 한 번에 돌린 결과와 후보가 같아야 함
+two = TMP / "two_stage"
+code, last, err = cli("--stage", "people", "--photo", SRC, "--out", two, "--job-id", "j_test")
+assert code == 0 and last == "RESULT people=ok count=1 recommended=p0", (code, last, err[-800:])
+assert (two / "people.json").exists() and not (two / "pose_candidates.json").exists()
+code, last, err = cli("--stage", "candidates", "--out", two, "--person", "p0", "--job-id", "j_test")
+assert code == 0 and last == "RESULT people=ok person=p0 candidates=5 failure=none", (code, last, err[-800:])
+assert load(two, "pose_candidates.json") == load(d, "pose_candidates.json"), "나눠 돌린 후보가 한 번에 돌린 것과 다름"
+assert (two / "pose_candidates_check.jpg").exists()
+code, last, err = cli("--stage", "candidates", "--out", two, "--solo")
+assert code == 0 and " person=none " in last, (code, last, err[-800:])
+assert all(x["source"] != "human" for x in load(two, "pose_candidates.json")["candidates"])
+code, _, err = cli("--stage", "candidates", "--out", two, "--person", "p3")
+assert code == 1 and "없는 인물" in err, (code, err[-500:])
+assert cli("--stage", "people", "--out", two)[0] != 0     # 사진 없이 1단계
 
 # 2) 사람 없음 → 단독샷 후보, 종료 코드 0
 empty = TMP / "empty.jpg"
@@ -83,5 +99,5 @@ for i in range(3):
     times.append(time.perf_counter() - t)
 assert load(TMP / "seq0", "people/p0.json") == load(TMP / "seq2", "people/p0.json"), "연속 처리 결과가 달라지면 안 됨"
 assert max(times[1:]) < times[0] and max(times[1:]) < 1.5, times
-print(f"통과: 사람 있음 0 / 사람 없음 0(단독샷) / 지지면 없음 2 / 입력 오류 1, 연속 처리 {times[0]:.2f}s → {times[1]:.2f}s, {times[2]:.2f}s")
+print(f"통과: 사람 있음 0 / 두 단계 분리 / 사람 없음 0(단독샷) / 지지면 없음 2 / 입력 오류 1, 연속 처리 {times[0]:.2f}s → {times[1]:.2f}s, {times[2]:.2f}s")
 shutil.rmtree(TMP)

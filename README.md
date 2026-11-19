@@ -34,7 +34,11 @@ curl -L -o models/face_landmarker.task https://storage.googleapis.com/mediapipe-
 
 ```
 .venv\Scripts\python run_human.py --photo 사진.jpg --out out\사진 [--geo <기하 결과 폴더>]   # 한 번에: 인식 → 후보 → 확인 그림
+.venv\Scripts\python run_human.py --stage people --photo 사진.jpg --out out\사진                  # 앱 흐름 1단계: 인식만
+.venv\Scripts\python run_human.py --stage candidates --out out\사진 --person p0   (또는 --solo)   # 2단계: 고른 인물로 후보만
 ```
+
+앱에서 따라 할 사람을 고르는 흐름에서는 두 단계로 나눠 부릅니다(`recommended_person_id`가 `null`이면 선택 없이 `--solo`).
 
 종료 코드: 0 = 후보 있음(사람이 없어도 단독샷 후보로 0), 2 = 후보 없음(`NO_SUPPORT`), 1 = 그 밖의 오류. 자세한 표는 [docs/pose_json.md](docs/pose_json.md)의 "실행 방법과 종료 코드".
 
