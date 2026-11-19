@@ -12,9 +12,9 @@
 
 ## 작성 상태
 
-**초안 + 1차 구현 완료 (2026-11-16)** · 필드명은 배치·프론트 확인 후 확정. 아래 JSON은 실제 코드 출력과 같은 형식(①은 설명용 값, ②는 공개 사진 실제 출력).
+**구현됨 (2026-11-19 기준)** · 필드명은 배치·IK 확인 후 확정. 아래 JSON은 실제 코드 출력과 같은 형식(①은 설명용 값, ②는 공개 사진 실제 출력).
 
-구현 범위: 여러 명 인식·인물 목록, 사람 따라하기 후보, 저장 조합 후보, 장면(바닥·좌석 높이)에 따른 서기·앉기. **아직 안 된 것**: 후보를 실제 미쿠에 적용한 모습 확인(조합 적용 엔진 필요), 배경에 어울리는 포즈·노래 상징 포즈(틀만 있음).
+구현 범위: 여러 명 인식·인물 목록, 두 단계 실행(인식 → 앱에서 인물 선택 → 후보), 사람 따라하기 후보, 저장 조합·노래 포즈 후보, 단독샷 부품 조합, 사진 내용 태그(CLIP), 장면(바닥·좌석·벽)에 따른 서기·앉기. **아직 안 된 것**: 후보를 실제 미쿠에 적용한 모습 확인(조합 적용 엔진 필요), 배치·IK와 실제 연결.
 
 ## 보내는 JSON ① 인물 목록 (`people.json`)
 
@@ -51,13 +51,13 @@
 }
 ```
 
-앱이 돌려주는 선택 결과 (앱 → BE → AI):
+앱이 돌려주는 선택 결과(백엔드 연결 형식 11/18: `POST /api/v1/jobs/{job_id}/person`):
 
 ```json
-{"mode": "human", "person_id": "p0", "source": "user"}
+{"mode": "human", "person_id": "p0"}
 ```
 
-따라하기를 안 하면 `{"mode": "solo", "person_id": null, "source": "user"}`.
+따라하기를 안 하면 `{"mode": "solo", "person_id": null}`. AI에는 `--person p0` 또는 `--solo`로 넘어옴.
 
 ### 필드·값 설명 ①
 
@@ -76,7 +76,7 @@
 | reason | null / "too_small" / "low_visibility" | eligible=false인 이유. too_small = height_ratio 기준 미만, low_visibility = 어깨·팔꿈치·손목 6개 중 보이는 것(visibility ≥ 0.5)이 절반 미만 | eligible=true면 null |
 | gesture_preview | {"left": "Victory", "right": null, "two_hand_heart": false} | 선택 화면 참고용 손동작 요약. 값은 Victory / Open_Palm / Closed_Fist / null | 손을 못 찾으면 null |
 | pose_ref | "people/p0.json" | 이 사람의 상세 관측(관절 33개·손·표정·마스크 번호). 기존 `pose_info.json`의 user 블록과 같은 형식 | 필수 |
-| recommended_person_id | "p0" / null | 자동 추천 인물 = eligible 중 가장 큰 사람(같으면 사진 중앙에 가까운 쪽) | eligible이 없으면 null |
+| recommended_person_id | "p0" / null | 자동 추천 인물 = eligible 중 가장 큰 사람(같으면 사진 중앙에 가까운 쪽). **null이면 고를 수 있는 사람이 없음 → 선택 화면 없이 solo** | eligible이 없으면 null |
 | policy | min_height_ratio 0.15 등 | 판정 기준값. **임시값**, 데이터 모으며 조정 | 필수 |
 
 ## 보내는 JSON ② 포즈 후보 (`pose_candidates.json`)
@@ -447,8 +447,8 @@
 | scene | {"source": "geometry.v5", "tags": ["seat"]} | 후보를 만들 때 쓴 장면 정보. source = 기하 형식 버전 또는 "assumed_floor"(기하 없이 바닥 가정). tags = 장면 태그. 사진 내용(CLIP, 1단계 `scene_content.json`): `indoor`/`outdoor`·`night`·`sea`·`sky`·`stage`. 기하 결과: `seat`(좌석 후보 있음)·`wall`(벽 면 있음)·`indoor`(소파·의자·테이블 탐지, 사진 내용으로 실내/실외를 못 정했을 때만). 수동 `--tags`도 합쳐짐. 백엔드 결과의 `tags`로 그대로 쓸 수 있음 | 필수 |
 | candidates[] | 배열, score 내림차순, 최대 5개 | 미쿠 포즈 후보. 배치가 이 중 하나를 고르고 위치를 정함. 종류(source·relation)마다 최고 1개를 먼저 넣고 남는 자리를 점수순으로 채움 → 따라하기 변형만으로 다 차지 않음 | 빈 배열이면 failure 확인 |
 | candidate_id | "c0" | 이 작업 안의 후보 번호. 배치가 고른 후보를 IK에 넘길 때 이 ID와 combo를 그대로 전달 | 필수 |
-| source | "human" / "preset" / "song" / "scene" | human = 사람 관측을 미쿠 체형에 맞게 변환, preset = 저장 조합, song = 장면 태그에 맞는 노래 상징 포즈(저장 조합 MV01~15), scene = 단독샷 부품 조합(손짓 × 서는 자세 × 표정·고개, 장면 태그로 고름. 규칙 표 `data/compose_rules.json`, `combo.meta.id`는 `compose:<손짓>`) | 필수 |
-| relation | "same" / "pair" / null | 사람 포즈와의 관계. same = 같은 포즈(따라하기, 같은 손동작의 저장 조합), pair = 짝이 되는 다른 포즈(브이 ↔ 반하트·손 인사 등, 임시 표), null = 관계 없음(기본 목록, 노래 포즈) | 필수 |
+| source | "human" / "preset" / "song" / "scene" | human = 사람 관측을 미쿠 체형에 맞게 변환, preset = 저장 조합, song = 장면 태그에 맞는 노래 상징 포즈(저장 조합 MV01~15), scene = 단독샷 부품 조합(손짓 × 서는 자세 × 표정·고개, 장면 태그로 고름. 규칙 표 `data/compose_rules.json`, `combo.meta.id`는 `compose:손짓이름`) | 필수 |
+| relation | "same" / "pair" / null | 사람 포즈와의 관계. same = 같은 포즈(따라하기, 같은 손동작의 저장 조합), pair = 짝이 되는 다른 포즈(브이 ↔ 반하트·손 인사 등, 임시 표), null = 관계 없음(기본 목록, 노래 포즈, 부품 조합) | 필수 |
 | combo_ref | "COL_V" | source가 preset·song일 때 원본 저장 조합 ID. combo에는 제작용 `camera`·`reference`만 빼고 그대로 넣음 | human이면 없음, scene이면 null |
 | combo | `micut-pose-combo/0.6` 객체 | **실제 포즈.** 임성진님 프리셋 라이브러리 형식 그대로. 좌표 규약도 라이브러리 convention(캐릭터 기준 좌우, +X = 캐릭터 왼쪽, +Y 위, +Z 앞, m·deg) | 필수 |
 | requires.environment | ["floor"] / ["floor", "seat"] / ["seat"] | 이 후보에 필요한 지지면. combo.base의 environment를 그대로 옮김 | 필수 |
@@ -460,7 +460,7 @@
 | fidelity | {"left_arm_residual_m": 0.0} | 관측 손 위치와 프리셋으로 표현한 손 위치의 차이(미쿠 크기 기준 m). 프리셋 조절 범위를 넘으면 커짐. 관측한 팔만 있음 | human이면 필수 |
 | preserve | [{"side", "part", "gesture"}] | IK 보정 때 지켜야 할 특징(브이 손가락, 하트 등) | 없으면 빈 배열 |
 | collection_hint | "COL_V" | 이 포즈가 해당할 수 있는 컬렉션 카드. 카드 획득 확정 아님 | 해당 없으면 null |
-| score | 0.8 (0~1) | 규칙 점수(임시): human 0.9에서 팔 오차·가려진 팔·사람 자세와 다른 기본 자세만큼 감점, song 0.7, 손동작과 어울리는 preset 0.6, 그 외 preset 0.4. 배치가 고를 때 참고. 최종 선택은 배치 | 필수 |
+| score | 0.8 (0~1) | 규칙 점수(임시): human 0.9에서 팔 오차·가려진 팔·사람 자세와 다른 기본 자세만큼 감점, song 0.7, 손동작과 어울리는 preset 0.6, scene 0.5 + 맞는 장면 태그마다 0.05, 그 외 preset 0.4. 배치가 고를 때 참고. 최종 선택은 배치 | 필수 |
 | reason | string | 사람이 읽는 이유 | 필수 |
 | failure | null / {"code", "message"} | 후보가 하나도 없을 때만. code: NO_SUPPORT(서거나 앉을 곳 없음) | 후보가 있으면 null |
 
@@ -486,6 +486,8 @@
 
 저장 조합 후보: 관측한 손동작과 같은 조합(브이 → COL_V·COL_GYARU, 하트 → COL_HEART·COL_HALF, 손바닥 → COL_WAVE), 짝이 되는 다른 조합(브이 → COL_HALF·COL_WAVE, 하트 → COL_V, 손바닥 → COL_V·COL_MIKU. 임시 표), 그다음 기본 목록. 서기 조합과 벽 기대기 조합(벽 면이 있을 때)만 내보내고, 공중(B13)·앉기 저장 조합은 보류.
 
+단독샷 부품 조합(사람이 없거나 solo일 때): 손짓 9종(손 인사, 허리에 손 + 브이, 가슴 앞 두 손 모으기, 양팔 벌리기, 하늘 가리키기, 손 내밀기, 토끼 귀, 몸 앞 낮게 두 손 모으기, 카메라 가리키기) × 서는 자세(B01~B03, 좌석이 있으면 앉기) × 분위기(표정·고개). 장면 태그와 맞는 손짓이 앞으로 옴. 조합 4개 + 저장 조합 1개(+ 태그가 맞으면 노래 포즈). 규칙 값은 임시.
+
 ## 함께 보내는 파일
 
 | 파일 | 형식 | 내용 | JSON과의 연결 |
@@ -494,6 +496,7 @@
 | people/p0.json … | JSON | 인물별 상세 관측: 관절 33개(1024 작업 해상도 px + MediaPipe 3D), 손동작, 표정, `mask_value`. 기하 결과를 함께 넣으면 바닥 기준 위치(`world`)도 포함 | people[].pose_ref |
 | pose_info.json | JSON | 추천 인물 1명의 상세(11/9에 공유한 형식 그대로) | recommended_person_id |
 | people_mask.png | uint8, 작업 해상도 | 픽셀값 = 인물 번호 + 1(p0 = 1), 0 = 사람 아님. **선택 안 된 사람도 포함**(가림·충돌용) | people[].person_id |
+| scene_content.json | JSON | 사진 내용 태그(CLIP): tags, 그룹별 확률, error | pose_candidates의 scene.tags에 합쳐짐 |
 | pose_candidates.json | JSON | 포즈 후보(②) | — |
 | pose_check.jpg | JPG | 확인용: 관절·손·얼굴 인식 결과 그림 | 없음(사람 확인용) |
 | pose_candidates_check.jpg | JPG | 확인용: 사진 옆에 후보별 막대 인형(정면·옆). 실제 미쿠 렌더가 아니라 손·팔꿈치 위치 확인용 | 없음(사람 확인용) |
@@ -545,13 +548,15 @@ python run_human.py --photo <원본 사진> --out <결과 폴더> [--geo …] [-
 - 라이브러리 JSON 파일(v0.6.0 원본)을 저장소나 파일로 받을 수 있는지. 노션 스냅샷만으로는 코드에서 읽기 어려움.
 - **미쿠 뼈 위치**(어깨·머리·가슴·엉덩이 기준점, 팔 길이) 또는 VRM 파일. 지금은 근사값으로 팔 프리셋을 고름.
 - 사람 따라하기용으로 팔 오프셋 허용 범위(프리셋별 ±0.03~0.15m)를 넘는 "자유 손 목표" 타입을 조합에 추가할 수 있는지.
+- 단독샷 부품 조합 규칙(`data/compose_rules.json`) 검토.
 
 **앱·BE (PM 경유)**
-- 인물 선택 화면 흐름: AI가 people.json을 먼저 돌려주고 → 사용자가 선택 → 이어서 처리. BE에 "선택 대기" 단계가 필요함. 11/19 데모에서는 자동 추천(recommended_person_id)만 써도 되는지.
+- 인물 선택 흐름은 백엔드 연결 형식 초안(11/18)대로 구현함(위 "실행 방법과 종료 코드"). 통합 스크립트가 두 단계를 나눠 부르는지, 두 단계 사이에 결과 폴더를 유지하는지 확인 필요.
+- 결과의 `tags`: `pose_candidates.json`의 `scene.tags`를 그대로 쓰면 됨(IK 문서에는 "만드는 주체 미정"으로 남아 있음).
 
 **전체**
 - `mirror` 기본값(같은 쪽 / 거울).
-- 모드(human/solo) 결정 방식. 지금 초안은 사람이 선택되면 human 후보를 앞에, 저장 조합 후보를 뒤에 함께 넣음.
+- 최종 결과 파일(result.json) 형식이 두 가지 초안으로 나뉘어 있음: IK 문서(`micut.result/0.1`, `placement.pose_id`)와 백엔드 연결 형식(11/18, `pose.pose_id`·`card_id`·`person`). 한쪽으로 맞춰야 함.
 
 ## 변경 기록
 
@@ -559,8 +564,8 @@ python run_human.py --photo <원본 사진> --out <결과 폴더> [--geo …] [-
 | --- | --- | --- | --- |
 | 11/9 | pose_info 1차 | 1명 관절 33개·발·키·손동작·표정·마스크, 기하 결과로 바닥 기준 위치 (`MICUT-human` 저장소) | 구현됨 |
 | 11/16 | people 0.1 / pose_candidates 0.2 | 인물 목록·선택 형식, 포즈 후보를 프리셋 조합 형식으로 정리 | 미확정 (배치·프론트 확인 대기) |
+| 11/16 | 같은 버전, 1차 구현 | 코드 출력에 맞춰 수정: `scene`, `requires.seat_ids`·`wall`, source에 song·scene, `reach` 파라미터, confidence 정의, 변환 규칙 구체화 | 구현됨 · 필드명 미확정 |
 | 11/17 | 같은 버전 | 후보에 `relation`(same/pair), 장면 태그 자동 부여(seat·wall·indoor), 벽 기대기 조합과 `requires.surface_ids`, 종류별 1개 우선 선택, 두 손 모음 → C04·C05 | 구현됨 |
 | 11/17 | 같은 버전 | 따라하기 후보에 `elbow`·`torso.T07`·`head.N01~N03` 추가, 인물 상세에 `face.head_deg`, 한 줄 실행 `run_human.py`와 종료 코드, 확인 그림 `pose_candidates_check.jpg` | 구현됨 · 부호 가정은 엔진 확인 필요 |
 | 11/19 | 같은 버전 | 사진 내용 태그(CLIP) → `scene.tags`, 1단계 결과에 `scene_content.json`(태그·그룹별 확률·오류). 단독샷은 부품 조합 후보(`source: "scene"`, `combo_ref: null`) 4개 + 저장 조합 | 구현됨 · 태그 기준값·조합 규칙 임시 |
 | 11/19 | 같은 버전 | 실행을 두 단계로 분리(`--stage people` → 앱에서 인물 선택 → `--stage candidates --person pN \| --solo`), 고를 사람이 없으면 solo | 구현됨 · 백엔드 연결 형식 11/18 초안 기준 |
-| 11/16 | 같은 버전, 1차 구현 | 코드 출력에 맞춰 수정: `scene`, `requires.seat_ids`·`wall`, source에 song·scene, `reach` 파라미터, confidence 정의, 변환 규칙 구체화 | 구현됨 · 필드명 미확정 |
