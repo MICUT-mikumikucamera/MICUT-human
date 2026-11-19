@@ -444,12 +444,12 @@
 | schema_version | "micut.pose_candidates/0.2" | 형식 버전 | 필수 |
 | preset_library_version, model | "0.6.0", "appearance-miku-vrm1" | 조합 ID가 가리키는 프리셋 라이브러리와 모델 | 필수. 라이브러리가 바뀌면 함께 갱신 |
 | person | {"person_id": "p0", "mode": "human"} / null | 따라하기 기준 인물. 사람이 없거나, 따라하기 가능한 사람이 없거나, solo면 null | null이면 source "human" 후보 없음 |
-| scene | {"source": "geometry.v5", "tags": ["seat"]} | 후보를 만들 때 쓴 장면 정보. source = 기하 형식 버전 또는 "assumed_floor"(기하 없이 바닥 가정). tags = 장면 태그: 기하 결과에서 자동으로 `seat`(좌석 후보 있음)·`wall`(벽 면 있음)·`indoor`(소파·의자·테이블 탐지, 추정). 바다·밤 같은 사진 내용 태그는 아직 수동 입력(`--tags`)만 | 필수 |
+| scene | {"source": "geometry.v5", "tags": ["seat"]} | 후보를 만들 때 쓴 장면 정보. source = 기하 형식 버전 또는 "assumed_floor"(기하 없이 바닥 가정). tags = 장면 태그. 사진 내용(CLIP, 1단계 `scene_content.json`): `indoor`/`outdoor`·`night`·`sea`·`sky`·`stage`. 기하 결과: `seat`(좌석 후보 있음)·`wall`(벽 면 있음)·`indoor`(소파·의자·테이블 탐지, 사진 내용으로 실내/실외를 못 정했을 때만). 수동 `--tags`도 합쳐짐. 백엔드 결과의 `tags`로 그대로 쓸 수 있음 | 필수 |
 | candidates[] | 배열, score 내림차순, 최대 5개 | 미쿠 포즈 후보. 배치가 이 중 하나를 고르고 위치를 정함. 종류(source·relation)마다 최고 1개를 먼저 넣고 남는 자리를 점수순으로 채움 → 따라하기 변형만으로 다 차지 않음 | 빈 배열이면 failure 확인 |
 | candidate_id | "c0" | 이 작업 안의 후보 번호. 배치가 고른 후보를 IK에 넘길 때 이 ID와 combo를 그대로 전달 | 필수 |
-| source | "human" / "preset" / "song" / "scene" | human = 사람 관측을 미쿠 체형에 맞게 변환, preset = 저장 조합, song = 장면 태그에 맞는 노래 상징 포즈(저장 조합 MV01~15), scene = 배경·상황 맞춤(미구현) | 필수 |
+| source | "human" / "preset" / "song" / "scene" | human = 사람 관측을 미쿠 체형에 맞게 변환, preset = 저장 조합, song = 장면 태그에 맞는 노래 상징 포즈(저장 조합 MV01~15), scene = 단독샷 부품 조합(손짓 × 서는 자세 × 표정·고개, 장면 태그로 고름. 규칙 표 `data/compose_rules.json`, `combo.meta.id`는 `compose:<손짓>`) | 필수 |
 | relation | "same" / "pair" / null | 사람 포즈와의 관계. same = 같은 포즈(따라하기, 같은 손동작의 저장 조합), pair = 짝이 되는 다른 포즈(브이 ↔ 반하트·손 인사 등, 임시 표), null = 관계 없음(기본 목록, 노래 포즈) | 필수 |
-| combo_ref | "COL_V" | source가 preset·song일 때 원본 저장 조합 ID. combo에는 제작용 `camera`·`reference`만 빼고 그대로 넣음 | human이면 없음 |
+| combo_ref | "COL_V" | source가 preset·song일 때 원본 저장 조합 ID. combo에는 제작용 `camera`·`reference`만 빼고 그대로 넣음 | human이면 없음, scene이면 null |
 | combo | `micut-pose-combo/0.6` 객체 | **실제 포즈.** 임성진님 프리셋 라이브러리 형식 그대로. 좌표 규약도 라이브러리 convention(캐릭터 기준 좌우, +X = 캐릭터 왼쪽, +Y 위, +Z 앞, m·deg) | 필수 |
 | requires.environment | ["floor"] / ["floor", "seat"] / ["seat"] | 이 후보에 필요한 지지면. combo.base의 environment를 그대로 옮김 | 필수 |
 | requires.seat_height_m | [0.38, 0.52] | 앉기 후보일 때 쓸 수 있는 좌석 높이 범위(B05·B07 seatHeight 범위). 배치가 기하 좌석 후보와 비교 | 앉기가 아니면 없음 |
@@ -506,7 +506,7 @@
 
 ```
 # 1단계: 인식만 → people.json을 백엔드로 (앱이 인물 선택 화면을 그림)
-python run_human.py --stage people --photo <원본 사진> --out <결과 폴더> [--geo <기하 결과 폴더>] [--job-id <작업 ID>]
+python run_human.py --stage people --photo <원본 사진> --out <결과 폴더> [--geo <기하 결과 폴더>] [--job-id <작업 ID>]   # + 사진 내용 태그 scene_content.json
 
 # 2단계: 사용자가 고른 뒤 후보 생성 (인식을 다시 하지 않음)
 python run_human.py --stage candidates --out <같은 결과 폴더> --person p0 [--geo <기하 결과 폴더>] [--job-id <작업 ID>]   # 따라하기
@@ -527,7 +527,8 @@ python run_human.py --photo <원본 사진> --out <결과 폴더> [--geo …] [-
 | 1 | 그 밖의 오류(파일 없음, 없는 인물, 사진·기하 크기 불일치, 인식 처리 실패) | 없음(표준 오류에 내용) | `INTERNAL_ERROR` |
 
 - 사람이 없으면 실패가 아니라 단독샷으로 진행하므로 `PERSON_NOT_FOUND`·`FOOT_LOW_CONFIDENCE`는 이 단계에서 내지 않음.
-- 처리 시간(노트북 CPU): 첫 실행 약 3초(모델 읽기 포함), 같은 프로세스에서 이어서 부르면 장당 약 0.7초. 서버에 상주시키려면 `run_human.detect_people()`, `run_human.make_candidates()`를 함수로 호출.
+- 처리 시간(노트북 CPU): 첫 실행 약 10초(MediaPipe·CLIP 모델 읽기 포함), 같은 프로세스에서 이어서 부르면 장당 약 0.5~0.8초(그중 사진 내용 태그 0.1초).
+- 사진 내용 태그에는 torch·open_clip(CPU판 약 520MB)과 CLIP 모델(약 580MB, 처음 실행 때 `models/clip/`에 받음)이 필요. GPU 불필요. 없거나 실패하면 태그 없이 진행하고 `scene_content.json`의 `error`에 기록(실패로 보지 않음). 서버에 상주시키려면 `run_human.detect_people()`, `run_human.make_candidates()`를 함수로 호출.
 - BE가 받는 crop 좌표는 지금 AI 스크립트에 전달되지 않아서 쓰지 않음. `bbox_norm`은 사진 전체 기준.
 
 ## 받는 파트와 확인할 사항
@@ -560,5 +561,6 @@ python run_human.py --photo <원본 사진> --out <결과 폴더> [--geo …] [-
 | 11/16 | people 0.1 / pose_candidates 0.2 | 인물 목록·선택 형식, 포즈 후보를 프리셋 조합 형식으로 정리 | 미확정 (배치·프론트 확인 대기) |
 | 11/17 | 같은 버전 | 후보에 `relation`(same/pair), 장면 태그 자동 부여(seat·wall·indoor), 벽 기대기 조합과 `requires.surface_ids`, 종류별 1개 우선 선택, 두 손 모음 → C04·C05 | 구현됨 |
 | 11/17 | 같은 버전 | 따라하기 후보에 `elbow`·`torso.T07`·`head.N01~N03` 추가, 인물 상세에 `face.head_deg`, 한 줄 실행 `run_human.py`와 종료 코드, 확인 그림 `pose_candidates_check.jpg` | 구현됨 · 부호 가정은 엔진 확인 필요 |
+| 11/19 | 같은 버전 | 사진 내용 태그(CLIP) → `scene.tags`, 1단계 결과에 `scene_content.json`(태그·그룹별 확률·오류). 단독샷은 부품 조합 후보(`source: "scene"`, `combo_ref: null`) 4개 + 저장 조합 | 구현됨 · 태그 기준값·조합 규칙 임시 |
 | 11/19 | 같은 버전 | 실행을 두 단계로 분리(`--stage people` → 앱에서 인물 선택 → `--stage candidates --person pN \| --solo`), 고를 사람이 없으면 solo | 구현됨 · 백엔드 연결 형식 11/18 초안 기준 |
 | 11/16 | 같은 버전, 1차 구현 | 코드 출력에 맞춰 수정: `scene`, `requires.seat_ids`·`wall`, source에 song·scene, `reach` 파라미터, confidence 정의, 변환 규칙 구체화 | 구현됨 · 필드명 미확정 |

@@ -9,7 +9,11 @@
   },
   "scene": {
     "source": "assumed_floor",
-    "tags": []
+    "tags": [
+      "outdoor",
+      "sea",
+      "sky"
+    ]
   },
   "candidates": [
     {
@@ -85,6 +89,97 @@
     },
     {
       "candidate_id": "c1",
+      "source": "song",
+      "relation": null,
+      "combo_ref": "MV08",
+      "combo": {
+        "base": {
+          "id": "B01",
+          "params": {}
+        },
+        "legs": {
+          "left": {
+            "id": "L01",
+            "params": {
+              "footX": -0.012
+            }
+          },
+          "right": {
+            "id": "L01",
+            "params": {
+              "footX": -0.012
+            }
+          }
+        },
+        "arms": {
+          "left": {
+            "id": "A01",
+            "params": {
+              "reach": 0.05,
+              "side": 0.01
+            }
+          },
+          "right": {
+            "id": "A09",
+            "params": {
+              "up": 0.08,
+              "side": -0.03,
+              "reach": 0.25
+            }
+          }
+        },
+        "wrists": {
+          "left": {
+            "id": "W05",
+            "params": {}
+          },
+          "right": {
+            "id": "W01",
+            "params": {}
+          }
+        },
+        "fingers": {
+          "left": {
+            "id": "H02",
+            "params": {
+              "open": 0.6
+            }
+          },
+          "right": {
+            "id": "H02",
+            "params": {}
+          }
+        },
+        "head": {
+          "N03": 25
+        },
+        "gaze": {
+          "target": "forward"
+        },
+        "expression": {
+          "id": "E09"
+        },
+        "meta": {
+          "id": "MV08",
+          "name": "심해 소녀",
+          "status": "시각 검수 완료",
+          "notes": "위를 보는 얼굴: N03 위 25° + 눈 lookUp(E09).",
+          "remaining": "위로 뻗은 팔은 최대 도달로 10.9cm 당김(=완전히 편 팔). 얼굴 위 25° + 눈 lookUp."
+        },
+        "schema": "micut-pose-combo/0.6"
+      },
+      "requires": {
+        "environment": [
+          "floor"
+        ]
+      },
+      "preserve": [],
+      "collection_hint": null,
+      "score": 0.7,
+      "reason": "장면 태그 ['sea', 'sky'] ↔ 노래 '심해 소녀'"
+    },
+    {
+      "candidate_id": "c2",
       "source": "preset",
       "relation": "same",
       "combo_ref": "COL_WAVE",
@@ -141,7 +236,7 @@
       "reason": "관측한 손동작과 같은 저장 조합"
     },
     {
-      "candidate_id": "c2",
+      "candidate_id": "c3",
       "source": "preset",
       "relation": "pair",
       "combo_ref": "COL_V",
@@ -191,74 +286,6 @@
       },
       "preserve": [],
       "collection_hint": "COL_V",
-      "score": 0.55,
-      "reason": "관측한 손동작과 짝이 되는 다른 포즈"
-    },
-    {
-      "candidate_id": "c3",
-      "source": "preset",
-      "relation": "pair",
-      "combo_ref": "COL_MIKU",
-      "combo": {
-        "schema": "micut-pose-combo/0.6",
-        "base": {
-          "id": "B01",
-          "params": {}
-        },
-        "gaze": {
-          "target": "camera"
-        },
-        "expression": {
-          "id": "E01"
-        },
-        "meta": {
-          "id": "COL_MIKU",
-          "name": "미쿠 양팔",
-          "status": "시각 검토용",
-          "notes": "기존 컬렉션 12종 · v0.6 파츠 조합"
-        },
-        "arms": {
-          "left": {
-            "id": "A11",
-            "params": {
-              "up": 0.15
-            }
-          },
-          "right": {
-            "id": "A11",
-            "params": {
-              "up": 0.15
-            }
-          }
-        },
-        "wrists": {
-          "left": {
-            "id": "W01",
-            "params": {}
-          },
-          "right": {
-            "id": "W01",
-            "params": {}
-          }
-        },
-        "fingers": {
-          "left": {
-            "id": "H03",
-            "params": {}
-          },
-          "right": {
-            "id": "H03",
-            "params": {}
-          }
-        }
-      },
-      "requires": {
-        "environment": [
-          "floor"
-        ]
-      },
-      "preserve": [],
-      "collection_hint": "COL_MIKU",
       "score": 0.55,
       "reason": "관측한 손동작과 짝이 되는 다른 포즈"
     },

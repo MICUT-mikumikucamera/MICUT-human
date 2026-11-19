@@ -174,7 +174,7 @@ for c in r["candidates"]:
     assert set(c) == set(ex), (c["source"], set(c) ^ set(ex))
     assert "camera" not in c["combo"] and "reference" not in c["combo"]
 solo = C.generate(None, FLOOR)
-assert solo["person"] is None and solo["candidates"] and all(c["source"] == "preset" for c in solo["candidates"])
+assert solo["person"] is None and solo["candidates"] and {c["source"] for c in solo["candidates"]} == {"scene", "preset"}
 assert [c["relation"] for c in r["candidates"]].count("same") >= 2 and "pair" in [c["relation"] for c in r["candidates"]], "따라하기 변형만으로 다 차면 안 됨"
 sea = C.generate(None, {**FLOOR, "tags": ["sea"]})
 assert sea["candidates"][0]["source"] == "song" and sea["candidates"][0]["combo_ref"] == "MV08"  # 심해 소녀. MV12는 공중 자세라 보류
@@ -209,6 +209,40 @@ assert ("human", "B05", None) in b and ("human", "B05", None) not in a
 if real.exists():
     assert scene_tags.tags_for(None, real) == ["indoor", "seat"]
 print("7) 장면 태그(seat·wall·indoor)와 장면별 후보 차이 통과")
+
+# 8) 단독샷 부품 조합(from_scene): 태그에 따라 달라지고, 같은 입력이면 같은 결과, 값은 프리셋 범위 안
+def control_ok(group, pid, key, v):
+    ctl = C.LIB[group][pid].get("controls") or [C.LIB[group][pid].get("control")]
+    c = next((c for c in ctl if c and c["key"] in (key, "value")), None)
+    return c is None or c["min"] <= v <= c["max"]
+
+def composed(tags, seats=()):
+    r = C.generate(None, {**FLOOR, "tags": tags, "seats": [{"id": i, "height_m": 0.45} for i in seats]})
+    return [c for c in r["candidates"] if c["source"] == "scene"], r
+
+plain, r0 = composed([])
+assert len(plain) == C.COMPOSE["count"] and composed([])[1] == r0, "같은 입력이면 같은 결과"
+assert len({c["combo"]["meta"]["id"] for c in plain}) == len(plain), "손짓이 겹치면 안 됨"
+assert any(c["source"] == "preset" for c in r0["candidates"]), "저장 조합도 1개는 남음(종류별 1개 우선)"
+looks = {}
+for tags in ([], ["sea", "sky", "outdoor"], ["indoor", "night"], ["stage"]):
+    cs, _ = composed(tags)
+    looks[tuple(tags)] = [(c["combo"]["meta"]["id"], c["combo"]["expression"]["id"]) for c in cs]
+    for c in cs:
+        k = c["combo"]
+        C.check_ids(k)
+        assert c["combo_ref"] is None and c["collection_hint"] is None and c["relation"] is None
+        for side, a in k.get("arms", {}).items():
+            assert all(control_ok("arms", a["id"], key, v) for key, v in a["params"].items())
+        assert all(control_ok("head", n, "value", v) for n, v in k["head"].items())
+        assert all(control_ok("bases", k["base"]["id"], key, v) for key, v in k["base"]["params"].items())
+assert len(set(map(tuple, looks.values()))) == len(looks), f"태그가 다르면 후보가 달라야 함 {looks}"
+assert looks[("sea", "sky", "outdoor")][0][0] == "compose:open_arms" and looks[("stage",)][0][0] == "compose:point_camera"
+seated, _ = composed(["seat", "indoor"], seats=[2])
+assert seated[0]["combo"]["base"]["id"] == "B05" and seated[0]["requires"]["seat_ids"] == [2]
+assert seated[0]["combo"]["meta"]["id"] not in [c["combo"]["meta"]["id"] for c in seated[1:]], "앉기로 쓴 손짓을 서기에서 다시 쓰지 않음"
+assert not [c for c in C.generate(fake_user({"left": "A03"}), FLOOR)["candidates"] if c["source"] == "scene"], "사람이 있으면 부품 조합 안 함"
+print("8) 단독샷 부품 조합: 태그별 차이·같은 입력 같은 결과·범위·좌석 통과", looks[("sea", "sky", "outdoor")][:2])
 
 # 6) 확인 그림(preview.py): 손 위치 = 기준점 + offset, 팔 마디 길이 유지, 그림 생성
 B = C.BODY

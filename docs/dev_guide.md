@@ -16,12 +16,14 @@ run_human.py = 위 세 단계를 한 번에
 | --- | --- | --- |
 | `pose.py` | 사람·손·얼굴 인식, 여러 명, 바닥 기준 위치 | `hand_rule()`(손동작 규칙), `detect()`(사람 탐지), 맨 위 기준값 |
 | `candidates.py` | 포즈 후보 생성 | `fit_arm()`(팔 프리셋), `from_human()`, `from_presets()`, `RELATED`·`PAIR` 표, 맨 위 기준값 |
-| `scene_tags.py` | 기하 결과 → 장면 태그 | `tags_for()` |
+| `scene_tags.py` | 사진 내용(CLIP) + 기하 결과 → 장면 태그 | `content_tags()`, `tags_for()` |
 | `preview.py` | 조합 → 막대 인형 그림 | `skeleton()` |
 | `run_human.py` | 한 줄 실행, 종료 코드 | 거의 안 고침 |
 | `data/presets_v060.json` | 프리셋 라이브러리(노션 스냅샷) | 손대지 않음. 원본을 받으면 통째로 교체 |
 | `data/miku_body.json` | 미쿠 몸 치수 근사 + 근거 | 실제 뼈 위치를 받으면 값 교체 |
 | `data/song_poses.json` | 노래 포즈 ↔ 장면 태그 표 | 태그 채우기 |
+| `data/compose_rules.json` | 단독샷 부품 조합 규칙(손짓·서는 자세·분위기, 태그 가중치) | 손짓 추가, 태그 가중치 |
+| `data/scene_prompts.json` | 사진 내용 태그(CLIP) 문장 표와 기준 확률 | 태그 추가, `min_prob` |
 | `tools/review.py`, `tools/eval.py` | 점검 도구(전후 비교표, 모음 그림, 채점) | |
 | `tools/fetch_photos.py`, `tools/make_examples.py`, `tests/test_all.py` | 사진 받기, 예시 갱신, 테스트 전부 실행 | |
 
@@ -87,6 +89,7 @@ Windows 콘솔에서 한글이 깨지면 `set PYTHONUTF8=1` 후 실행.
 - **사람 탐지 임계값을 낮추지 않음.** 틀린 관절보다 "사람 없음"이 나음.
 - **인물 마스크는 붙어 선 옆 사람까지 번짐.** 마스크 전체로 가리면 옆 사람도 지워져서, 보이는 관절의 가로 범위 안쪽만 가림(`cover()`).
 - **가린 사진에서는 바위도 사람으로 잡힘.** 관절 신뢰도로는 구분이 안 됐고(진짜 0.61~, 바위 0.50인데 몸통 관절은 둘 다 1.0), 원본 조각에서 다시 찾는 확인으로 걸러짐.
+- **CLIP 태그 그룹에는 '그것이 아님' 칸이 비슷한 대상별로 있어야 함.** 물 그룹이 바다/없음뿐일 때 분수 연못·호수가 바다로 나왔음 → lake 칸을 따로 둠(`data/scene_prompts.json`).
 - 파이썬 `urllib`로는 Unsplash 이미지가 401 → `tools/fetch_photos.py`는 curl을 씀.
 
 ## 7. 아직 확인 못 한 가정 (엔진이나 다른 파트 결과가 있어야 확인 가능)

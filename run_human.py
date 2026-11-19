@@ -1,7 +1,8 @@
 """사진 1장 → 인물 목록 + 미쿠 포즈 후보 + 확인 그림. 파이프라인에서 부르는 한 줄 실행.
 
 두 단계로 나눠 부를 수 있음 (앱에서 따라 할 사람을 고르는 흐름, docs/pose_json.md "실행 방법과 종료 코드"):
-  1단계 --stage people     : 인식만. people.json, people/pN.json, people_mask.png, pose_info.json, pose_check.jpg
+  1단계 --stage people     : 인식만. people.json, people/pN.json, people_mask.png, pose_info.json, pose_check.jpg,
+                             scene_content.json(사진 내용 태그)
   2단계 --stage candidates : 1단계 결과 폴더(--out 같은 폴더)로 후보만. --person pN 또는 --solo. 인식을 다시 하지 않음
   --stage all(기본)        : 두 단계를 한 번에(추천 인물 자동 선택)
 사용:
@@ -20,14 +21,20 @@
 import argparse, json
 from pathlib import Path
 
+from PIL import Image, ImageOps
+
 import candidates
 import pose
 import preview
+import scene_tags
 
 
 def detect_people(photo, out, geo=None, job_id=None):
-    """1단계: 인식만. 반환 people.json 내용."""
-    return pose.process(photo, geo, job_id, out)[0]
+    """1단계: 사람 인식 + 사진 내용 태그(scene_content.json, 2단계 후보에 씀). 반환 people.json 내용."""
+    listing = pose.process(photo, geo, job_id, out)[0]
+    src = Image.open(photo) if photo else Image.open(Path(geo) / "image.jpg")
+    scene_tags.write_content(out, ImageOps.exif_transpose(src).convert("RGB"))
+    return listing
 
 
 def make_candidates(out, geo=None, job_id=None, person=None, solo=False, mirror=False, tags=None):

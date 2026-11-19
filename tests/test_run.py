@@ -39,6 +39,8 @@ two = TMP / "two_stage"
 code, last, err = cli("--stage", "people", "--photo", SRC, "--out", two, "--job-id", "j_test")
 assert code == 0 and last == "RESULT people=ok count=1 recommended=p0", (code, last, err[-800:])
 assert (two / "people.json").exists() and not (two / "pose_candidates.json").exists()
+content = load(two, "scene_content.json")                 # 사진 내용 태그(CLIP): mp_pose = 바닷가 야외
+assert content["error"] is None and {"outdoor", "sea"} <= set(content["tags"]), content
 code, last, err = cli("--stage", "candidates", "--out", two, "--person", "p0", "--job-id", "j_test")
 assert code == 0 and last == "RESULT people=ok person=p0 candidates=5 failure=none", (code, last, err[-800:])
 assert load(two, "pose_candidates.json") == load(d, "pose_candidates.json"), "나눠 돌린 후보가 한 번에 돌린 것과 다름"
@@ -58,7 +60,8 @@ code, last, err = cli("--photo", empty, "--out", d)
 assert code == 0, err[-1500:]
 assert last.startswith("RESULT people=no_person person=none candidates=") and last.endswith("failure=none"), last
 c = load(d, "pose_candidates.json")
-assert c["person"] is None and c["candidates"] and all(x["source"] == "preset" for x in c["candidates"])
+assert c["person"] is None and c["candidates"] and {x["source"] for x in c["candidates"]} <= {"scene", "preset", "song"}
+assert "scene" in {x["source"] for x in c["candidates"]}, "단독샷은 부품 조합 후보가 있어야 함"
 assert all((d / f).exists() for f in FILES)
 
 # 3) 기하 결과에 지지면 없음 → 종료 코드 2

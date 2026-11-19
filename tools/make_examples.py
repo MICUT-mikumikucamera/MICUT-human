@@ -16,7 +16,7 @@ import candidates
 import run_human
 
 HERE = Path(__file__).resolve().parent.parent
-FILES = ["pose_info.json", "people.json", "pose_candidates.json", "pose_check.jpg", "pose_candidates_check.jpg"]
+FILES = ["pose_info.json", "people.json", "scene_content.json", "pose_candidates.json", "pose_check.jpg", "pose_candidates_check.jpg"]
 START = '```json\n{\n  "schema_version": "micut.pose_candidates/0.2"'
 
 

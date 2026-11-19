@@ -16,6 +16,7 @@ import numpy as np
 HERE = Path(__file__).parent
 LIB = json.loads((HERE / "data" / "presets_v060.json").read_text(encoding="utf-8"))
 SONGS = json.loads((HERE / "data" / "song_poses.json").read_text(encoding="utf-8"))
+COMPOSE = json.loads((HERE / "data" / "compose_rules.json").read_text(encoding="utf-8"))   # 단독샷 부품 조합 규칙
 MAX_CANDIDATES = 5
 MIN_VIS = 0.5          # pose.py FEET_MIN_VIS와 같은 기준
 BODY = {k: v["value"] for k, v in json.loads((HERE / "data" / "miku_body.json").read_text(encoding="utf-8")).items() if isinstance(v, dict)}
@@ -339,11 +340,43 @@ def from_song(user, scene, mirror):
 
 
 def from_scene(user, scene, mirror):
-    """(빈 틀) 배경·상황에 맞는 포즈: 물체와 상호작용하는 포즈, LLM이 고른 조합 등.
-    입력: user = 사람 관측(people/pN.json 내용, 없으면 None), scene = load_scene 결과(floor, seats, walls, tags).
-    반환: 후보 dict 목록. 필수 키는 preset_candidate()가 만드는 것과 같고 source는 "scene".
-    combo의 ID는 generate()가 check_ids로 검사함. 채우는 방법 → docs/todo.md 1번."""
-    return []
+    """단독샷 부품 조합: 손짓 × 서는 자세 × 분위기(표정·고개). 규칙 표 = data/compose_rules.json.
+    장면 태그와 맞는 손짓이 앞으로 오고(태그 점수, 같으면 표 순서), 분위기는 태그로 정함. 같은 입력이면 같은 결과.
+    좌석이 있으면 앉을 수 있는 손짓 중 첫 번째를 앉기로도 만듦(requires.seat_ids). 사람이 있으면 만들지 않음(따라하기가 있음)."""
+    if user is not None:
+        return []
+    R = COMPOSE
+    tags = set(scene["tags"])
+    gain = lambda g: sum(w for t, w in g["tags"].items() if t in tags)
+    ranked = sorted(R["gestures"], key=lambda g: -gain(g))       # sorted는 안정 정렬 → 같은 점수는 표 순서
+    mood = next(m for m in R["moods"] if m["when"] is None or m["when"] in tags)
+    bases = bases_for(scene)
+    stand = [(b, r) for b, r in bases if b == "B01"]
+    seat = [(b, r) for b, r in bases if b != "B01"]
+    plan = []                                                     # (손짓, 기본 자세 dict, requires)
+    if seat:
+        g = next((g for g in ranked if g.get("seat", True)), None)
+        if g:
+            plan.append((g, {"id": seat[0][0], "params": {}}, seat[0][1]))
+    if stand:
+        rest = [g for g in ranked if not any(g is q for q, _, _ in plan)]   # 앉기로 쓴 손짓은 서기에서 빼서 겹치지 않게
+        for i, g in enumerate(rest[:R["count"]]):
+            st = R["stances"][i % len(R["stances"])]
+            plan.append((g, {"id": st["id"], "params": dict(st["params"])}, {"environment": LIB["bases"][st["id"]]["environment"]}))
+    out = []
+    for rank, (g, base, req) in enumerate(plan[:R["count"]]):
+        combo = {"schema": "micut-pose-combo/0.6", "base": base, **json.loads(json.dumps(g["parts"])),
+                 "head": dict(g.get("head", mood["head"])), "gaze": {"target": "camera"},
+                 "expression": {"id": g.get("expression", mood["expression"])},
+                 "meta": {"id": f"compose:{g['id']}", "name": f"조합: {g['name']} + {LIB['bases'][base['id']]['name']}"}}
+        hit = sorted(t for t in g["tags"] if t in tags)
+        sc = R["score"]
+        out.append({"source": "scene", "relation": None, "combo_ref": None, "combo": combo, "requires": req,
+                    "preserve": [{"side": "both", "part": "coop", "gesture": LIB["coop"][combo["coop"]["id"]]["name"]}] if "coop" in combo else [],
+                    "collection_hint": None,
+                    "score": round(sc["base"] + sc["per_tag"] * gain(g) - sc["rank_step"] * rank, 3),
+                    "reason": f"부품 조합 '{g['name']}'" + (f", 장면 태그 {hit}" if hit else ", 장면 태그 없음(기본 순서)")})
+    return out
 
 
 GENERATORS = [from_human, from_song, from_scene, from_presets]
