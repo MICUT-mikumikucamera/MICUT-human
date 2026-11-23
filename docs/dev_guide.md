@@ -1,6 +1,6 @@
 # 개발 안내서 (이 저장소를 이어서 고치는 사람·AI용)
 
-무엇을 만드는지는 [README](../README.md), 팀에 보내는 형식은 [pose_json.md](pose_json.md), 남은 일은 [todo.md](todo.md).
+무엇을 만드는지는 [README](../README.md), 팀에 보내는 형식은 [pose_json.md](pose_json.md).
 이 문서는 **어떻게 고치고 어떻게 확인하는지**만 다룸.
 
 ## 1. 흐름과 파일
@@ -50,7 +50,7 @@ Windows 콘솔에서 한글이 깨지면 `set PYTHONUTF8=1` 후 실행.
 5. **고친 뒤 표와 비교**: `tools/review.py table > after.txt` 후 두 파일을 diff. 의도한 줄만 바뀌었는지, 다른 사진이 나빠지지 않았는지 확인. 바뀐 사진은 `tools/review.py sheet 모음.jpg 이름…`으로 그림을 봄.
    - `pose.py`를 고쳤으면 표를 뽑기 전에 사진들을 `run_human.py`로 다시 돌려야 함(표는 저장된 인식 결과를 씀).
 6. 출력 필드가 바뀌었으면: `tools/make_examples.py` 실행 → `docs/pose_json.md`의 필드 표·변경 기록을 손으로 고침 → `tests/test_all.py`.
-7. 결과를 `docs/candidate_review.md`(무엇이 왜 바뀌었는지)와 `docs/todo.md`에 반영.
+7. 무엇이 왜 바뀌었는지 기록(작업자 개인 기록, 저장소에는 올리지 않음).
 
 ## 4. 지켜야 하는 것
 

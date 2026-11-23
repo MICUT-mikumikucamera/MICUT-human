@@ -305,7 +305,7 @@ def preset_candidate(cid, scene, score, reason):
     if "floor" in req["environment"] and not scene["floor"]:
         return None
     if "seat" in req["environment"] or not req["environment"]:
-        return None  # 저장 조합의 앉기·공중 자세는 배치가 받을 수 있는지 확인된 뒤 연결 (docs/todo.md)
+        return None  # 저장 조합의 앉기·공중 자세는 배치가 받을 수 있는지 확인된 뒤 연결
     if req.get("wall"):
         if not scene["walls"]:
             return None
