@@ -7,7 +7,7 @@
   1. **인물 목록** (`people.json`) → 앱(프론트)의 참고 인물 선택 화면. PM을 통해 전달.
   2. **포즈 후보** (`pose_candidates.json`) → 배치(정성윤님).
 - 포즈 후보는 사람이 있든 없든 만듦. **최종 장면 위치는 넣지 않음**(배치 담당).
-- 포즈 표현은 임성진님 프리셋 라이브러리 **v0.6.0**(`micut-pose-combo/0.6` 조합 형식)을 그대로 씀. 사람 따라하기 후보도 같은 조합 형식으로 표현해서, 배치·IK는 후보 출처와 관계없이 한 형식만 받음.
+- 포즈 표현은 임성진님 프리셋 라이브러리 **v0.6.5**(micut-presets `library/presets.json`, 11/24 교체)(`micut-pose-combo/0.6` 조합 형식)을 그대로 씀. 사람 따라하기 후보도 같은 조합 형식으로 표현해서, 배치·IK는 후보 출처와 관계없이 한 형식만 받음.
 - 일정: JSON 초안 11/16 공유, 같은 날 1차 구현(`MICUT-human` 저장소의 `pose.py`, `candidates.py`).
 
 ## 작성 상태
@@ -85,7 +85,7 @@
 {
   "schema_version": "micut.pose_candidates/0.2",
   "job_id": "j_20261119_a1b2c3d4e5f6",
-  "preset_library_version": "0.6.0",
+  "preset_library_version": "0.6.5",
   "model": "appearance-miku-vrm1",
   "person": {
     "person_id": "p0",
@@ -120,9 +120,9 @@
           "left": {
             "id": "A03",
             "params": {
-              "up": 0.012,
-              "side": 0.058,
-              "fwd": -0.053,
+              "up": 0.013,
+              "side": 0.06,
+              "fwd": -0.052,
               "elbow": 16
             }
           },
@@ -171,7 +171,7 @@
         "right_arm": "default_low_visibility"
       },
       "fidelity": {
-        "left_arm_residual_m": 0.0
+        "left_arm_residual_m": 0.001
       },
       "preserve": [
         {
@@ -182,7 +182,8 @@
       ],
       "collection_hint": "COL_V",
       "score": 0.8,
-      "reason": "사람 관측 상체 + 편안한 양발 서기"
+      "reason": "사람 관측 상체 + 편안한 양발 서기",
+      "pose_id": "gen_c0"
     },
     {
       "candidate_id": "c1",
@@ -206,9 +207,9 @@
           "left": {
             "id": "A03",
             "params": {
-              "up": 0.012,
-              "side": 0.058,
-              "fwd": -0.053,
+              "up": 0.013,
+              "side": 0.06,
+              "fwd": -0.052,
               "elbow": 16
             }
           },
@@ -244,6 +245,16 @@
         "meta": {
           "id": "c1",
           "name": "따라하기: 왼손 Victory + 의자에 편하게 앉기"
+        },
+        "legs": {
+          "left": {
+            "id": "L08",
+            "params": {}
+          },
+          "right": {
+            "id": "L08",
+            "params": {}
+          }
         }
       },
       "requires": {
@@ -265,7 +276,7 @@
         "right_arm": "default_low_visibility"
       },
       "fidelity": {
-        "left_arm_residual_m": 0.0
+        "left_arm_residual_m": 0.001
       },
       "preserve": [
         {
@@ -276,7 +287,8 @@
       ],
       "collection_hint": "COL_V",
       "score": 0.7,
-      "reason": "사람 관측 상체 + 의자에 편하게 앉기"
+      "reason": "사람 관측 상체 + 의자에 편하게 앉기",
+      "pose_id": "gen_c1"
     },
     {
       "candidate_id": "c2",
@@ -286,40 +298,61 @@
       "combo": {
         "schema": "micut-pose-combo/0.6",
         "base": {
-          "id": "B01",
-          "params": {}
+          "id": "B02",
+          "params": {
+            "supportSide": 1,
+            "shift": 0.03
+          }
         },
-        "gaze": {
-          "target": "camera"
+        "head": {
+          "N02": -8
         },
         "expression": {
-          "id": "E01"
+          "id": "E11"
         },
-        "meta": {
-          "id": "COL_V",
-          "name": "브이",
-          "status": "시각 검토용",
-          "notes": "기존 컬렉션 12종 · v0.6 파츠 조합"
+        "coop": {
+          "id": "C07",
+          "params": {
+            "side": 1
+          }
         },
         "arms": {
           "right": {
             "id": "A03",
-            "params": {}
+            "params": {
+              "side": 0.04,
+              "fwd": 0.05,
+              "elbow": -20
+            }
           }
         },
         "wrists": {
           "right": {
             "id": "W01",
             "params": {
-              "faceCamera": 1
+              "faceCamera": 1,
+              "flex": -20,
+              "dev": -8
             }
           }
         },
         "fingers": {
           "right": {
             "id": "H05",
-            "params": {}
+            "params": {
+              "vSpread": 28
+            }
           }
+        },
+        "gaze": {
+          "target": "camera"
+        },
+        "meta": {
+          "id": "COL_V",
+          "name": "브이",
+          "status": "시각 검토용",
+          "notes": "기존 컬렉션 12종 · v0.6 파츠 조합 · v0.6.4 정교화(2026-11-18)",
+          "remaining": "왼손 허리(C07) 추가, 오른손 브이 손목을 펴서 팔토시에 가리지 않게, 브이 벌림 28°. 공통: B02 한쪽 다리에 체중(3cm)·고개 갸웃·밝은 표정으로 차렷 자세의 경직 완화"
         }
       },
       "requires": {
@@ -327,10 +360,17 @@
           "floor"
         ]
       },
-      "preserve": [],
+      "preserve": [
+        {
+          "side": "both",
+          "part": "coop",
+          "gesture": "허리에 손 얹기"
+        }
+      ],
       "collection_hint": "COL_V",
       "score": 0.6,
-      "reason": "관측한 손동작과 같은 저장 조합"
+      "reason": "관측한 손동작과 같은 저장 조합",
+      "pose_id": "COL_V"
     },
     {
       "candidate_id": "c3",
@@ -340,40 +380,47 @@
       "combo": {
         "schema": "micut-pose-combo/0.6",
         "base": {
-          "id": "B01",
-          "params": {}
+          "id": "B02",
+          "params": {
+            "supportSide": 1,
+            "shift": 0.03
+          }
+        },
+        "head": {
+          "N02": -8
+        },
+        "expression": {
+          "id": "E10"
+        },
+        "arms": {
+          "right": {
+            "id": "A05",
+            "params": {
+              "side": 0.04,
+              "up": -0.02
+            }
+          }
+        },
+        "wrists": {
+          "right": {
+            "id": "W05",
+            "params": {}
+          }
+        },
+        "fingers": {
+          "right": {
+            "id": "H09"
+          }
         },
         "gaze": {
           "target": "camera"
-        },
-        "expression": {
-          "id": "E01"
         },
         "meta": {
           "id": "COL_HALF",
           "name": "반하트",
           "status": "시각 검토용",
-          "notes": "기존 컬렉션 12종 · v0.6 파츠 조합"
-        },
-        "arms": {
-          "right": {
-            "id": "A03",
-            "params": {}
-          }
-        },
-        "wrists": {
-          "right": {
-            "id": "W01",
-            "params": {
-              "faceCamera": 1
-            }
-          }
-        },
-        "fingers": {
-          "right": {
-            "id": "H09",
-            "params": {}
-          }
+          "notes": "기존 컬렉션 12종 · v0.6 파츠 조합 · v0.6.4 정교화(2026-11-18)",
+          "remaining": "정면을 향한 손바닥에서는 반하트 곡선이 옆에서만 보여 A05(볼 옆)+W05로 바꿈 → C자 윤곽이 카메라에 보임. 공통: B02 한쪽 다리에 체중(3cm)·고개 갸웃·밝은 표정으로 차렷 자세의 경직 완화"
         }
       },
       "requires": {
@@ -384,7 +431,8 @@
       "preserve": [],
       "collection_hint": "COL_HALF",
       "score": 0.55,
-      "reason": "관측한 손동작과 짝이 되는 다른 포즈"
+      "reason": "관측한 손동작과 짝이 되는 다른 포즈",
+      "pose_id": "COL_HALF"
     },
     {
       "candidate_id": "c4",
@@ -394,24 +442,34 @@
       "combo": {
         "schema": "micut-pose-combo/0.6",
         "base": {
-          "id": "B01",
-          "params": {}
+          "id": "B02",
+          "params": {
+            "supportSide": -1,
+            "shift": 0.03
+          }
+        },
+        "head": {
+          "N02": 8
+        },
+        "expression": {
+          "id": "E11"
+        },
+        "coop": {
+          "id": "C01",
+          "params": {
+            "height": 0.04,
+            "fwd": 0.04
+          }
         },
         "gaze": {
           "target": "camera"
-        },
-        "expression": {
-          "id": "E01"
         },
         "meta": {
           "id": "COL_HEART",
           "name": "완전 하트",
           "status": "시각 검토용",
-          "notes": "기존 컬렉션 12종 · v0.6 파츠 조합"
-        },
-        "coop": {
-          "id": "C01",
-          "params": {}
+          "notes": "기존 컬렉션 12종 · v0.6 파츠 조합 · v0.6.4 정교화(2026-11-18)",
+          "remaining": "하트 높이 +4cm·앞 +4cm, 고개 갸웃. 공통: B02 한쪽 다리에 체중(3cm)·고개 갸웃·밝은 표정으로 차렷 자세의 경직 완화"
         }
       },
       "requires": {
@@ -428,7 +486,8 @@
       ],
       "collection_hint": "COL_HEART",
       "score": 0.4,
-      "reason": "저장 조합(기본 목록)"
+      "reason": "저장 조합(기본 목록)",
+      "pose_id": "COL_HEART"
     }
   ],
   "failure": null
@@ -442,7 +501,7 @@
 | 필드 | 값 예시·자료형 | 의미·단위·좌표 기준 | 누락 시 처리 |
 | --- | --- | --- | --- |
 | schema_version | "micut.pose_candidates/0.2" | 형식 버전 | 필수 |
-| preset_library_version, model | "0.6.0", "appearance-miku-vrm1" | 조합 ID가 가리키는 프리셋 라이브러리와 모델 | 필수. 라이브러리가 바뀌면 함께 갱신 |
+| preset_library_version, model | "0.6.5", "appearance-miku-vrm1" | 조합 ID가 가리키는 프리셋 라이브러리와 모델 | 필수. 라이브러리가 바뀌면 함께 갱신 |
 | person | {"person_id": "p0", "mode": "human"} / null | 따라하기 기준 인물. 사람이 없거나, 따라하기 가능한 사람이 없거나, solo면 null | null이면 source "human" 후보 없음 |
 | scene | {"source": "geometry.v5", "tags": ["seat"]} | 후보를 만들 때 쓴 장면 정보. source = 기하 형식 버전 또는 "assumed_floor"(기하 없이 바닥 가정). tags = 장면 태그. 사진 내용(CLIP, 1단계 `scene_content.json`): `indoor`/`outdoor`·`night`·`sea`·`sky`·`stage`. 기하 결과: `seat`(좌석 후보 있음)·`wall`(벽 면 있음)·`indoor`(소파·의자·테이블 탐지, 사진 내용으로 실내/실외를 못 정했을 때만). 수동 `--tags`도 합쳐짐. 백엔드 결과의 `tags`로 그대로 쓸 수 있음 | 필수 |
 | candidates[] | 배열, score 내림차순, 최대 5개 | 미쿠 포즈 후보. 배치가 이 중 하나를 고르고 위치를 정함. 종류(source·relation)마다 최고 1개를 먼저 넣고 남는 자리를 점수순으로 채움 → 따라하기 변형만으로 다 차지 않음 | 빈 배열이면 failure 확인 |
@@ -459,9 +518,13 @@
 | observed | {"left_arm": "copied", "right_arm": "default_low_visibility"} | human일 때 부위별 처리. copied = 관측 복사, default_low_visibility = 관절이 가려져 기본 팔(A01)로 채움, coop = 양손 하트라 협동 세트가 양팔을 소유 | human이면 필수 |
 | fidelity | {"left_arm_residual_m": 0.0} | 관측 손 위치와 프리셋으로 표현한 손 위치의 차이(미쿠 크기 기준 m). 프리셋 조절 범위를 넘으면 커짐. 관측한 팔만 있음 | human이면 필수 |
 | preserve | [{"side", "part", "gesture"}] | IK 보정 때 지켜야 할 특징(브이 손가락, 하트 등) | 없으면 빈 배열 |
+| pose_id | "COL_V" / "gen_c0" | IK가 읽는 포즈 ID. 등록 포즈(combo_ref 있음) = combo_ref 그대로(IK가 미리 구운 포즈 사용), 새 조합(human·scene) = `gen_<candidate_id>` | 필수 |
+| pose_ref | "poses_runtime/c0.json" | 새 조합을 micut-presets 변환기(`tools/combo-to-pose`)로 구운 뼈 회전값 파일. `pose_candidates.json` 폴더 기준 상대 경로. 배치는 `placement.json`에 pose_id와 함께 그대로 넣음 | 등록 포즈면 없음. 굽기 설정이 없으면(개발 환경) 없음 |
+| combo.legs (앉기) | {"left": {"id": "L08"}, …} | 의자 앉기 기본 자세에는 의자용 다리: B05·B06 → L08(발바닥 접지), B07 → L11(아래로 늘어뜨리기) | 앉기가 아니면 없음 |
 | collection_hint | "COL_V" | 이 포즈가 해당할 수 있는 컬렉션 카드. 카드 획득 확정 아님 | 해당 없으면 null |
 | score | 0.8 (0~1) | 규칙 점수(임시): human 0.9에서 팔 오차·가려진 팔·사람 자세와 다른 기본 자세만큼 감점, song 0.7, 손동작과 어울리는 preset 0.6, scene 0.5 + 맞는 장면 태그마다 0.05, 그 외 preset 0.4. 배치가 고를 때 참고. 최종 선택은 배치 | 필수 |
 | reason | string | 사람이 읽는 이유 | 필수 |
+| baking | {"status": "ok", "dropped": [], …} | pose_ref 굽기 결과. status = ok / partial(일부 후보를 뺌) / failed / not_configured(변환기 설정 없음, 후보는 그대로) / not_needed(새 조합 없음). dropped = 못 구웠거나 IK가 아직 받지 않는 기본 자세라서 뺀 후보와 이유(candidate_id는 번호를 다시 매기지 않음). presets_version·library_version = 변환기 저장소와 이 코드의 라이브러리 버전 | 필수 |
 | failure | null / {"code", "message"} | 후보가 하나도 없을 때만. code: NO_SUPPORT(서거나 앉을 곳 없음) | 후보가 있으면 null |
 
 ### 사람 관측 → 조합 변환 규칙
@@ -498,6 +561,7 @@
 | people_mask.png | uint8, 작업 해상도 | 픽셀값 = 인물 번호 + 1(p0 = 1), 0 = 사람 아님. **선택 안 된 사람도 포함**(가림·충돌용) | people[].person_id |
 | scene_content.json | JSON | 사진 내용 태그(CLIP): tags, 그룹별 확률, error | pose_candidates의 scene.tags에 합쳐짐 |
 | pose_candidates.json | JSON | 포즈 후보(②) | — |
+| poses_runtime/c0.json …, index.json | JSON | 새 조합 후보의 구운 포즈(IK `pose_ref`)와 변환기 결과 목록 | candidates[].pose_ref |
 | pose_check.jpg | JPG | 확인용: 관절·손·얼굴 인식 결과 그림 | 없음(사람 확인용) |
 | pose_candidates_check.jpg | JPG | 확인용: 사진 옆에 후보별 막대 인형(정면·옆). 실제 미쿠 렌더가 아니라 손·팔꿈치 위치 확인용 | 없음(사람 확인용) |
 
@@ -532,6 +596,7 @@ python run_human.py --photo <원본 사진> --out <결과 폴더> [--geo …] [-
 - 사람이 없으면 실패가 아니라 단독샷으로 진행하므로 `PERSON_NOT_FOUND`·`FOOT_LOW_CONFIDENCE`는 이 단계에서 내지 않음.
 - 처리 시간(노트북 CPU): 첫 실행 약 10초(MediaPipe·CLIP 모델 읽기 포함), 같은 프로세스에서 이어서 부르면 장당 약 0.5~0.8초(그중 사진 내용 태그 0.1초).
 - 사진 내용 태그에는 torch·open_clip(CPU판 약 520MB)과 CLIP 모델(약 580MB, 처음 실행 때 `models/clip/`에 받음)이 필요. GPU 불필요. 없거나 실패하면 태그 없이 진행하고 `scene_content.json`의 `error`에 기록(실패로 보지 않음). 서버에 상주시키려면 `run_human.detect_people()`, `run_human.make_candidates()`를 함수로 호출.
+- **pose_ref 굽기**(2단계 끝): micut-presets 저장소를 받아 `tools/combo-to-pose`에서 `npm install`(Node 22 이상, Chrome 필요) 후 환경변수 `MICUT_PRESETS`(그 저장소 폴더)와 `MICUT_VRM`(미쿠 모델 파일, 지문이 프리셋 manifest와 같아야 함)을 줌. 설정이 없으면 굽지 않고 `baking.status = not_configured`. 새 조합이 있었는데 하나도 못 구워 후보가 0개가 되면 종료 코드 1. 처리 시간은 약 5초 + 후보당 1초 미만(변환기 README 기준).
 - BE가 받는 crop 좌표는 지금 AI 스크립트에 전달되지 않아서 쓰지 않음. `bbox_norm`은 사진 전체 기준.
 
 ## 받는 파트와 확인할 사항
@@ -545,8 +610,7 @@ python run_human.py --photo <원본 사진> --out <결과 폴더> [--geo …] [-
 - 조합(combo)을 실제 관절 회전으로 적용하는 걸 VRM 경로에서 직접 하는지, 임성진님 앱의 엔진을 가져다 쓰는지.
 
 **프리셋 (임성진님)**
-- 라이브러리 JSON 파일(v0.6.0 원본)을 저장소나 파일로 받을 수 있는지. 노션 스냅샷만으로는 코드에서 읽기 어려움.
-- **미쿠 뼈 위치**(어깨·머리·가슴·엉덩이 기준점, 팔 길이) 또는 VRM 파일. 지금은 근사값으로 팔 프리셋을 고름.
+- 미쿠 모델 파일(`miku.vrm`): pose_ref 굽기에 필요. 라이브러리 v0.6.5와 실측 치수는 11/24 micut-presets에서 받아 교체함.
 - 사람 따라하기용으로 팔 오프셋 허용 범위(프리셋별 ±0.03~0.15m)를 넘는 "자유 손 목표" 타입을 조합에 추가할 수 있는지.
 - 단독샷 부품 조합 규칙(`data/compose_rules.json`) 검토.
 
@@ -569,3 +633,4 @@ python run_human.py --photo <원본 사진> --out <결과 폴더> [--geo …] [-
 | 11/17 | 같은 버전 | 따라하기 후보에 `elbow`·`torso.T07`·`head.N01~N03` 추가, 인물 상세에 `face.head_deg`, 한 줄 실행 `run_human.py`와 종료 코드, 확인 그림 `pose_candidates_check.jpg` | 구현됨 · 부호 가정은 엔진 확인 필요 |
 | 11/19 | 같은 버전 | 사진 내용 태그(CLIP) → `scene.tags`, 1단계 결과에 `scene_content.json`(태그·그룹별 확률·오류). 단독샷은 부품 조합 후보(`source: "scene"`, `combo_ref: null`) 4개 + 저장 조합 | 구현됨 · 태그 기준값·조합 규칙 임시 |
 | 11/19 | 같은 버전 | 실행을 두 단계로 분리(`--stage people` → 앱에서 인물 선택 → `--stage candidates --person pN \| --solo`), 고를 사람이 없으면 solo | 구현됨 · 백엔드 연결 형식 11/18 초안 기준 |
+| 11/24 | 같은 버전 | 프리셋 v0.6.5·실측 치수로 교체, 후보에 `pose_id`·`pose_ref`, 결과에 `baking`, 의자 앉기에 의자용 다리(L08·L11) | 구현됨 · 실제 굽기는 miku.vrm 받은 뒤 확인 |

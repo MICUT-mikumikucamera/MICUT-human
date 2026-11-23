@@ -3,7 +3,7 @@
 사진 한 장에서 두 가지를 만듭니다.
 
 1. **사람 인식** (`pose.py`): 사진 속 사람 전원의 관절 33개, 발 위치·화면상 키, 손동작, 표정, 인물 목록. 석훈님 기하 결과(`micut-depth`)가 있으면 바닥 기준 사용자 위치도 계산합니다.
-2. **미쿠 포즈 후보** (`candidates.py`): 사람 관측과 장면에 맞는 미쿠 포즈 후보 최대 5개. 임성진님 프리셋 라이브러리 v0.6.0의 조합 형식(`micut-pose-combo/0.6`)으로 내보냅니다. 위치는 넣지 않습니다(배치 담당).
+2. **미쿠 포즈 후보** (`candidates.py`): 사람 관측과 장면에 맞는 미쿠 포즈 후보 최대 5개. 임성진님 프리셋 라이브러리 v0.6.5의 조합 형식(`micut-pose-combo/0.6`)으로 내보냅니다. 위치는 넣지 않습니다(배치 담당).
 
 팀에 보내는 JSON 형식 설명은 [docs/pose_json.md](docs/pose_json.md), 남은 일은 [docs/todo.md](docs/todo.md), 코드를 이어서 고치는 방법은 [docs/dev_guide.md](docs/dev_guide.md)에 있습니다.
 
@@ -28,6 +28,15 @@ mkdir models
 curl -L -o models/pose_landmarker_heavy.task https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_heavy/float16/latest/pose_landmarker_heavy.task
 curl -L -o models/gesture_recognizer.task https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/latest/gesture_recognizer.task
 curl -L -o models/face_landmarker.task https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/latest/face_landmarker.task
+```
+
+IK용 포즈 파일 굽기(선택, 서버 필수): 새 조합 후보(사람 따라하기·단독샷 부품 조합)를 IK가 읽는 파일로 바꾸는 변환기는 micut-presets 저장소에 있습니다. 설정하지 않으면 굽기만 건너뜁니다.
+
+```
+git clone https://github.com/MICUT-mikumikucamera/micut-presets
+cd micut-presets/tools/combo-to-pose && npm install      # Node 22 이상, Chrome
+set MICUT_PRESETS=<micut-presets 폴더>
+set MICUT_VRM=<miku.vrm 경로>                            # 모델 파일은 저장소에 없음(프리셋 담당에게 받음)
 ```
 
 ## 실행
@@ -183,7 +192,7 @@ curl -L -o photos/pub_oTweoxMKdkA.jpg "https://unsplash.com/photos/oTweoxMKdkA/d
 ## 한계
 
 - **포즈 후보를 실제 미쿠에 적용해 본 적이 없습니다.** 조합을 관절 회전으로 바꾸는 엔진이 이 저장소에 없어서, 지금은 ID·범위·구조 검사와 사진 대조까지만 했습니다.
-- **프리셋 라이브러리는 노션 스냅샷을 옮긴 것**(`data/presets_v060.json`)입니다. 원본 파일을 받으면 교체합니다.
+- **프리셋 v0.6.5·실측 치수로 바꾼 뒤(11/24) 사람 따라하기 팔 판정 일부가 나빠졌습니다.** 실측 치수에서 가슴 앞 손(A08)의 기본 높이가 어깨 근처로 올라가서, 가슴 아래쪽 손이 내린 팔(A01)로 나오는 경우가 있습니다(조절용 `pub_qqY5TRHHMmw`, 허리 손 `pub_DgplTCPzHDc`). 손목 한 점만 비교하는 방식의 한계로, 팔꿈치 위치까지 비교하는 방식으로 바꿀 예정입니다(`docs/todo.md`).
 - **바닥 기준 위치는 계산식 검증까지만 했습니다.** 사람이 찍힌 사진의 기하 결과가 아직 없습니다.
 - **사람이 화면에 작게 찍히거나 가려지면 사람을 찾지 못합니다.** 여러 명일 때도 작은 사람(뒤 배경 행인 등)은 대부분 목록에 안 나옵니다. 손이 작으면 손동작도 인식되지 않습니다.
 - **나란히 서거나 붙어 선 사람**은 한 번에 다 잡히지 않아서, 찾은 사람을 가리고 다시 찾습니다(2026-11-17 추가). 가린 사진에서 새로 나온 사람은 원본에서 그 자리만 잘라 다시 찾았을 때도 나와야 받습니다. 조절용 사진 2장(3명·2명)에서 전원이 나오고, 조절용 43장에서 잘못 추가된 사람은 없었습니다. 새 사진으로 채점한 적은 아직 없습니다. 붙어 선 사람은 서로의 인물 영역(마스크)이 겹칩니다. 같은 사람이 두 번 잡히는 경우는 걸러냅니다.

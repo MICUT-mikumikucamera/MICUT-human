@@ -1,7 +1,7 @@
 {
   "schema_version": "micut.pose_candidates/0.2",
   "job_id": "j_20261119_a1b2c3d4e5f6",
-  "preset_library_version": "0.6.0",
+  "preset_library_version": "0.6.5",
   "model": "appearance-miku-vrm1",
   "person": {
     "person_id": "p0",
@@ -36,9 +36,9 @@
           "left": {
             "id": "A03",
             "params": {
-              "up": 0.012,
-              "side": 0.058,
-              "fwd": -0.053,
+              "up": 0.013,
+              "side": 0.06,
+              "fwd": -0.052,
               "elbow": 16
             }
           },
@@ -87,7 +87,7 @@
         "right_arm": "default_low_visibility"
       },
       "fidelity": {
-        "left_arm_residual_m": 0.0
+        "left_arm_residual_m": 0.001
       },
       "preserve": [
         {
@@ -98,7 +98,8 @@
       ],
       "collection_hint": "COL_V",
       "score": 0.8,
-      "reason": "사람 관측 상체 + 편안한 양발 서기"
+      "reason": "사람 관측 상체 + 편안한 양발 서기",
+      "pose_id": "gen_c0"
     },
     {
       "candidate_id": "c1",
@@ -122,9 +123,9 @@
           "left": {
             "id": "A03",
             "params": {
-              "up": 0.012,
-              "side": 0.058,
-              "fwd": -0.053,
+              "up": 0.013,
+              "side": 0.06,
+              "fwd": -0.052,
               "elbow": 16
             }
           },
@@ -160,6 +161,16 @@
         "meta": {
           "id": "c1",
           "name": "따라하기: 왼손 Victory + 의자에 편하게 앉기"
+        },
+        "legs": {
+          "left": {
+            "id": "L08",
+            "params": {}
+          },
+          "right": {
+            "id": "L08",
+            "params": {}
+          }
         }
       },
       "requires": {
@@ -181,7 +192,7 @@
         "right_arm": "default_low_visibility"
       },
       "fidelity": {
-        "left_arm_residual_m": 0.0
+        "left_arm_residual_m": 0.001
       },
       "preserve": [
         {
@@ -192,7 +203,8 @@
       ],
       "collection_hint": "COL_V",
       "score": 0.7,
-      "reason": "사람 관측 상체 + 의자에 편하게 앉기"
+      "reason": "사람 관측 상체 + 의자에 편하게 앉기",
+      "pose_id": "gen_c1"
     },
     {
       "candidate_id": "c2",
@@ -202,40 +214,61 @@
       "combo": {
         "schema": "micut-pose-combo/0.6",
         "base": {
-          "id": "B01",
-          "params": {}
+          "id": "B02",
+          "params": {
+            "supportSide": 1,
+            "shift": 0.03
+          }
         },
-        "gaze": {
-          "target": "camera"
+        "head": {
+          "N02": -8
         },
         "expression": {
-          "id": "E01"
+          "id": "E11"
         },
-        "meta": {
-          "id": "COL_V",
-          "name": "브이",
-          "status": "시각 검토용",
-          "notes": "기존 컬렉션 12종 · v0.6 파츠 조합"
+        "coop": {
+          "id": "C07",
+          "params": {
+            "side": 1
+          }
         },
         "arms": {
           "right": {
             "id": "A03",
-            "params": {}
+            "params": {
+              "side": 0.04,
+              "fwd": 0.05,
+              "elbow": -20
+            }
           }
         },
         "wrists": {
           "right": {
             "id": "W01",
             "params": {
-              "faceCamera": 1
+              "faceCamera": 1,
+              "flex": -20,
+              "dev": -8
             }
           }
         },
         "fingers": {
           "right": {
             "id": "H05",
-            "params": {}
+            "params": {
+              "vSpread": 28
+            }
           }
+        },
+        "gaze": {
+          "target": "camera"
+        },
+        "meta": {
+          "id": "COL_V",
+          "name": "브이",
+          "status": "시각 검토용",
+          "notes": "기존 컬렉션 12종 · v0.6 파츠 조합 · v0.6.4 정교화(2026-11-18)",
+          "remaining": "왼손 허리(C07) 추가, 오른손 브이 손목을 펴서 팔토시에 가리지 않게, 브이 벌림 28°. 공통: B02 한쪽 다리에 체중(3cm)·고개 갸웃·밝은 표정으로 차렷 자세의 경직 완화"
         }
       },
       "requires": {
@@ -243,10 +276,17 @@
           "floor"
         ]
       },
-      "preserve": [],
+      "preserve": [
+        {
+          "side": "both",
+          "part": "coop",
+          "gesture": "허리에 손 얹기"
+        }
+      ],
       "collection_hint": "COL_V",
       "score": 0.6,
-      "reason": "관측한 손동작과 같은 저장 조합"
+      "reason": "관측한 손동작과 같은 저장 조합",
+      "pose_id": "COL_V"
     },
     {
       "candidate_id": "c3",
@@ -256,40 +296,47 @@
       "combo": {
         "schema": "micut-pose-combo/0.6",
         "base": {
-          "id": "B01",
-          "params": {}
+          "id": "B02",
+          "params": {
+            "supportSide": 1,
+            "shift": 0.03
+          }
+        },
+        "head": {
+          "N02": -8
+        },
+        "expression": {
+          "id": "E10"
+        },
+        "arms": {
+          "right": {
+            "id": "A05",
+            "params": {
+              "side": 0.04,
+              "up": -0.02
+            }
+          }
+        },
+        "wrists": {
+          "right": {
+            "id": "W05",
+            "params": {}
+          }
+        },
+        "fingers": {
+          "right": {
+            "id": "H09"
+          }
         },
         "gaze": {
           "target": "camera"
-        },
-        "expression": {
-          "id": "E01"
         },
         "meta": {
           "id": "COL_HALF",
           "name": "반하트",
           "status": "시각 검토용",
-          "notes": "기존 컬렉션 12종 · v0.6 파츠 조합"
-        },
-        "arms": {
-          "right": {
-            "id": "A03",
-            "params": {}
-          }
-        },
-        "wrists": {
-          "right": {
-            "id": "W01",
-            "params": {
-              "faceCamera": 1
-            }
-          }
-        },
-        "fingers": {
-          "right": {
-            "id": "H09",
-            "params": {}
-          }
+          "notes": "기존 컬렉션 12종 · v0.6 파츠 조합 · v0.6.4 정교화(2026-11-18)",
+          "remaining": "정면을 향한 손바닥에서는 반하트 곡선이 옆에서만 보여 A05(볼 옆)+W05로 바꿈 → C자 윤곽이 카메라에 보임. 공통: B02 한쪽 다리에 체중(3cm)·고개 갸웃·밝은 표정으로 차렷 자세의 경직 완화"
         }
       },
       "requires": {
@@ -300,7 +347,8 @@
       "preserve": [],
       "collection_hint": "COL_HALF",
       "score": 0.55,
-      "reason": "관측한 손동작과 짝이 되는 다른 포즈"
+      "reason": "관측한 손동작과 짝이 되는 다른 포즈",
+      "pose_id": "COL_HALF"
     },
     {
       "candidate_id": "c4",
@@ -310,24 +358,34 @@
       "combo": {
         "schema": "micut-pose-combo/0.6",
         "base": {
-          "id": "B01",
-          "params": {}
+          "id": "B02",
+          "params": {
+            "supportSide": -1,
+            "shift": 0.03
+          }
+        },
+        "head": {
+          "N02": 8
+        },
+        "expression": {
+          "id": "E11"
+        },
+        "coop": {
+          "id": "C01",
+          "params": {
+            "height": 0.04,
+            "fwd": 0.04
+          }
         },
         "gaze": {
           "target": "camera"
-        },
-        "expression": {
-          "id": "E01"
         },
         "meta": {
           "id": "COL_HEART",
           "name": "완전 하트",
           "status": "시각 검토용",
-          "notes": "기존 컬렉션 12종 · v0.6 파츠 조합"
-        },
-        "coop": {
-          "id": "C01",
-          "params": {}
+          "notes": "기존 컬렉션 12종 · v0.6 파츠 조합 · v0.6.4 정교화(2026-11-18)",
+          "remaining": "하트 높이 +4cm·앞 +4cm, 고개 갸웃. 공통: B02 한쪽 다리에 체중(3cm)·고개 갸웃·밝은 표정으로 차렷 자세의 경직 완화"
         }
       },
       "requires": {
@@ -344,7 +402,8 @@
       ],
       "collection_hint": "COL_HEART",
       "score": 0.4,
-      "reason": "저장 조합(기본 목록)"
+      "reason": "저장 조합(기본 목록)",
+      "pose_id": "COL_HEART"
     }
   ],
   "failure": null

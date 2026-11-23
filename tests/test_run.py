@@ -52,6 +52,30 @@ code, _, err = cli("--stage", "candidates", "--out", two, "--person", "p3")
 assert code == 1 and "없는 인물" in err, (code, err[-500:])
 assert cli("--stage", "people", "--out", two)[0] != 0     # 사진 없이 1단계
 
+# 1-2) pose_id / pose_ref: 가짜 변환기(실제 변환기는 miku.vrm이 필요)로 굽기 결과 반영 확인
+c = load(two, "pose_candidates.json")
+n_gen = sum(1 for x in c["candidates"] if not x.get("combo_ref"))
+assert n_gen >= 3 and c["baking"]["status"] == "not_configured" and all(x["pose_id"] == (x.get("combo_ref") or "gen_" + x["candidate_id"]) for x in c["candidates"])
+fake = TMP / "fake_combo_to_pose.mjs"     # 첫 새 조합은 성공, 둘째는 실패, 나머지는 IK가 안 받는 자세로 답함
+fake.write_text("""import fs from 'node:fs'; import path from 'node:path';
+const f = process.argv[process.argv.indexOf('--candidates') + 1];
+const c = JSON.parse(fs.readFileSync(f, 'utf8'));
+const gen = c.candidates.filter((x) => !x.combo_ref), out = path.join(path.dirname(f), 'poses_runtime');
+fs.mkdirSync(out, {recursive: true});
+const conv = gen.map((x, i) => i === 1 ? {candidate_id: x.candidate_id, ok: false, error: 'fake error'}
+  : {candidate_id: x.candidate_id, ok: true, ik_supported: i === 0, base: x.combo.base.id});
+for (const x of conv) if (x.ok) fs.writeFileSync(path.join(out, x.candidate_id + '.json'), '{}');
+fs.writeFileSync(path.join(out, 'index.json'), JSON.stringify({converted: conv}));
+""", encoding="utf-8")
+env = {**__import__("os").environ, "MICUT_COMBO_TO_POSE": str(fake), "MICUT_VRM": "fake.vrm"}
+r = subprocess.run([sys.executable, "run_human.py", "--stage", "candidates", "--out", str(two), "--solo"], capture_output=True, text=True, encoding="utf-8", env=env)
+assert r.returncode == 0, r.stderr[-800:]
+c = load(two, "pose_candidates.json")
+gen = [x for x in c["candidates"] if not x.get("combo_ref")]
+assert len(gen) == 1 and gen[0]["pose_ref"] == f"poses_runtime/{gen[0]['candidate_id']}.json" and gen[0]["pose_id"] == "gen_" + gen[0]["candidate_id"]
+assert (two / gen[0]["pose_ref"]).exists() and c["baking"]["status"] == "partial" and len(c["baking"]["dropped"]) == n_gen - 1
+assert all(x["pose_id"] == x["combo_ref"] and "pose_ref" not in x for x in c["candidates"] if x.get("combo_ref"))
+
 # 2) 사람 없음 → 단독샷 후보, 종료 코드 0
 empty = TMP / "empty.jpg"
 Image.new("RGB", (768, 1024), (90, 120, 90)).save(empty)
@@ -102,5 +126,5 @@ for i in range(3):
     times.append(time.perf_counter() - t)
 assert load(TMP / "seq0", "people/p0.json") == load(TMP / "seq2", "people/p0.json"), "연속 처리 결과가 달라지면 안 됨"
 assert max(times[1:]) < times[0] and max(times[1:]) < 1.5, times
-print(f"통과: 사람 있음 0 / 두 단계 분리 / 사람 없음 0(단독샷) / 지지면 없음 2 / 입력 오류 1, 연속 처리 {times[0]:.2f}s → {times[1]:.2f}s, {times[2]:.2f}s")
+print(f"통과: 사람 있음 0 / 두 단계 분리 / pose_ref 굽기(가짜 변환기) / 사람 없음 0(단독샷) / 지지면 없음 2 / 입력 오류 1, 연속 처리 {times[0]:.2f}s → {times[1]:.2f}s, {times[2]:.2f}s")
 shutil.rmtree(TMP)

@@ -14,18 +14,21 @@ from pathlib import Path
 import numpy as np
 
 HERE = Path(__file__).parent
-LIB = json.loads((HERE / "data" / "presets_v060.json").read_text(encoding="utf-8"))
+LIB = json.loads((HERE / "data" / "presets.json").read_text(encoding="utf-8"))   # micut-presets library/presets.json 복사본(버전은 LIB["version"])
 SONGS = json.loads((HERE / "data" / "song_poses.json").read_text(encoding="utf-8"))
 COMPOSE = json.loads((HERE / "data" / "compose_rules.json").read_text(encoding="utf-8"))   # 단독샷 부품 조합 규칙
 MAX_CANDIDATES = 5
 MIN_VIS = 0.5          # pose.py FEET_MIN_VIS와 같은 기준
 BODY = {k: v["value"] for k, v in json.loads((HERE / "data" / "miku_body.json").read_text(encoding="utf-8")).items() if isinstance(v, dict)}
-MIKU_ARM_M = BODY["arm_length"]  # 미쿠 치수는 전부 근사(data/miku_body.json에 값마다 근거)
+MIKU_ARM_M = BODY["arm_length"]  # 미쿠 치수 = micut-presets reference/miku_body.json(실측, v0.6.5) 복사본
 ARM_PER_TORSO = 1.1    # 사람 팔 길이(어깨~손목) ÷ 몸통 길이(어깨 중점~엉덩이 중점). 내 사진에서 편 팔 0.54~0.56 / 몸통 0.49~0.50
-NOT_OBSERVABLE = {"A02"}  # 뒤로 빼기: 손이 몸 뒤면 가려져 관측이 안 됨. 깊이 잡음으로 내린 팔이 A02로 잡혀서 따라하기에서 제외
+NOT_OBSERVABLE = {"A02", "A16"}  # 뒤로 빼기·뒷짐: 손이 몸 뒤면 가려져 관측이 안 됨. 깊이 잡음으로 내린 팔이 A02로 잡혀서 따라하기에서 제외
 HANDS_TOGETHER_M = 0.13   # 두 손목 사이(미쿠 크기 m)가 이 이하면 두 손을 모은 자세. C04·C05의 양손 간격 상한(0.10~0.12)보다 조금 넉넉히
 ANGLE_MIN_DEG = 5        # 몸통·고개 각도가 이보다 작으면 안 옮김(측정 잡음)
 ELBOW_MIN_BEND = 0.03   # 팔꿈치가 어깨–손 직선에서 이만큼(m, 미쿠 크기)도 안 벗어나면 편 팔 → 팔꿈치 방향을 정할 수 없음
+HIP_MIN_BEND = 0.07     # 허리 손(A12)을 쓰는 조건: 팔꿈치가 어깨–손목 직선에서 이만큼(m, 미쿠 크기) 이상 벗어남.
+                        # v0.6.5 실측 치수에서 A12 기본 손이 내린 팔(A01)보다 6cm 위뿐이라 손목 위치로는 구분 안 됨.
+                        # 조절용 사진: 진짜 허리 손 0.093, 내린 팔·모은 손·주머니 손 0.019~0.055
 CONTACT_MAX_RES = 0.03  # 접촉 프리셋(A05·A07·A12)을 쓰는 조건: 조절 후 남는 차이가 이 이하(m)
 HEAD_DROP = 0.08       # 머리 기준점 = 양 귀 중점에서 이만큼(m) 아래. A07(턱 아래) 손목이 기준점보다 3.8cm 아래인 데서 추정
 DEPTH_WEIGHT = 0.3     # 프리셋을 고를 때 "관측 손이 프리셋보다 더 앞"인 차이에 곱하는 값 (MediaPipe 깊이가 가장 부정확)
@@ -39,6 +42,8 @@ RELATED = {"Victory": ["COL_V", "COL_GYARU"], "heart": ["COL_HEART", "COL_HALF"]
 # 사람과 똑같지 않게, 짝이 되는 포즈(회의 11/13 "분신술 같지 않게"). 임시 표 → 팀과 채울 것
 PAIR = {"Victory": ["COL_HALF", "COL_WAVE"], "heart": ["COL_V"], "Open_Palm": ["COL_V", "COL_MIKU"]}
 DEFAULT_PRESETS = ["COL_V", "COL_WAVE", "COL_HEART", "COL_MIKU", "COL_CHEEK"]  # 단독샷 기본 순서(임시)
+# 의자 앉기 기본 자세의 다리(프리셋 담당 요청 11/24: 의자 앉기는 의자용 다리로). 라이브러리 legs[].bases에서 각 기본 자세에 맞는 것
+SEAT_LEGS = {"B05": "L08", "B06": "L08", "B07": "L11"}
 
 
 # ---------- 장면 ----------
@@ -119,10 +124,14 @@ def fit_arm(P, side, gesture=None, elbow_ok=True):
     drop = lambda key: (BODY["shoulder_y"] - BODY[key]) / k * F[1]
     anchors = {"shoulder": P[s], "chest": sh_mid - drop("chest_anchor_y"), "hips": sh_mid - drop("hips_anchor_y"),
                "head": (P[7] + P[8]) / 2 - HEAD_DROP * F[1]}
+    v, el = P[w] - P[s], P[e] - P[s]
+    bend = float(np.linalg.norm(el - (el @ v) / (v @ v) * v)) * k   # 팔꿈치 꺾임
     best = None
     for pid, a in LIB["arms"].items():
         if pid in NOT_OBSERVABLE:
             continue
+        if a.get("contact") == "hip" and bend < HIP_MIN_BEND:
+            continue  # 허리 손은 팔꿈치가 옆으로 꺾임. 곧게 내린 팔이 A12로 잡혔음
         if gesture == "Victory" and a["contact"]:
             continue  # 볼콕·꽃받침·허리 얹기는 손이 몸에 닿는 자세 → 브이 손에는 안 씀 (얼굴 옆 브이가 볼콕 A05로 잡혔음)
         t = F @ (P[w] - anchors[a["anchor"]]) * k   # [왼쪽, 위, 앞]
@@ -407,6 +416,11 @@ def generate(user, scene, mirror=False, job_id=None, person_id=None):
         c = cands[i] = {"candidate_id": f"c{i}", **c}
         if c["source"] == "human":
             c["combo"]["meta"]["id"] = c["candidate_id"]
+        # IK가 읽는 포즈 ID: 등록 포즈는 그 ID(미리 구운 포즈), 새 조합은 gen_<후보 번호>(run_human.bake()가 pose_ref로 구움)
+        c["pose_id"] = c.get("combo_ref") or f"gen_{c['candidate_id']}"
+        leg = SEAT_LEGS.get(c["combo"]["base"]["id"])
+        if leg and "legs" not in c["combo"]:
+            c["combo"]["legs"] = {side: {"id": leg, "params": {}} for side in ("left", "right")}
         check_ids(c["combo"])
     return {"schema_version": "micut.pose_candidates/0.2", "job_id": job_id,
             "preset_library_version": LIB["version"], "model": LIB["model"],

@@ -3,7 +3,8 @@
 두 단계로 나눠 부를 수 있음 (앱에서 따라 할 사람을 고르는 흐름, docs/pose_json.md "실행 방법과 종료 코드"):
   1단계 --stage people     : 인식만. people.json, people/pN.json, people_mask.png, pose_info.json, pose_check.jpg,
                              scene_content.json(사진 내용 태그)
-  2단계 --stage candidates : 1단계 결과 폴더(--out 같은 폴더)로 후보만. --person pN 또는 --solo. 인식을 다시 하지 않음
+  2단계 --stage candidates : 1단계 결과 폴더(--out 같은 폴더)로 후보만. --person pN 또는 --solo. 인식을 다시 하지 않음.
+                             끝에서 새 조합을 IK용 포즈 파일로 구움(poses_runtime/, 환경변수 MICUT_PRESETS·MICUT_VRM, bake() 참고)
   --stage all(기본)        : 두 단계를 한 번에(추천 인물 자동 선택)
 사용:
   .venv\Scripts\python run_human.py --stage people --photo 사진.jpg --out <결과 폴더> [--geo <기하 결과 폴더>] [--job-id ID]
@@ -18,7 +19,7 @@
   people     : RESULT people=<status> count=<인원> recommended=<추천 인물 또는 none>
   candidates·all: RESULT people=<status> person=<참고 인물 또는 none> candidates=<개수> failure=<코드 또는 none>
 """
-import argparse, json
+import argparse, json, os, subprocess
 from pathlib import Path
 
 from PIL import Image, ImageOps
@@ -38,14 +39,58 @@ def detect_people(photo, out, geo=None, job_id=None):
 
 
 def make_candidates(out, geo=None, job_id=None, person=None, solo=False, mirror=False, tags=None):
-    """2단계: 1단계 결과 폴더로 후보 생성 + 확인 그림. 반환 pose_candidates.json 내용.
+    """2단계: 1단계 결과 폴더로 후보 생성 + pose_ref 굽기 + 확인 그림. 반환 pose_candidates.json 내용.
     person = 사용자가 고른 인물(없으면 추천 인물), solo = 따라하지 않음."""
     if person and not solo:
         ids = [p["person_id"] for p in json.loads((Path(out) / "people.json").read_text(encoding="utf-8"))["people"]]
         if person not in ids:
             raise ValueError(f"없는 인물 {person} (people.json: {ids})")
-    result = candidates.run(out, geo, person, solo, mirror, tags, job_id)
+    result = bake(out, candidates.run(out, geo, person, solo, mirror, tags, job_id))
     preview.write_check(out)
+    return result
+
+
+def bake(out, result):
+    """새로 만든 조합(따라하기·부품 조합, combo_ref 없음)을 IK가 읽는 뼈 회전값 파일로 구워 pose_ref를 붙임.
+    pose_id는 candidates.generate()가 붙임(등록 포즈 = combo_ref, 새 조합 = gen_<candidate_id>).
+    pose_ref = poses_runtime/<candidate_id>.json (pose_candidates.json 폴더 기준 상대 경로).
+      굽기 = micut-presets의 tools/combo-to-pose 변환기(Node + Chrome + miku.vrm). 위치는 환경변수
+      MICUT_PRESETS(micut-presets 저장소 폴더, 변환기 경로를 바꾸려면 MICUT_COMBO_TO_POSE)와 MICUT_VRM.
+      못 구운 후보·IK가 아직 못 받는 기본 자세의 후보는 뺌(IK가 렌더할 수 없음). candidate_id는 파일 이름과 맞추려고 그대로 둠.
+      변환기 설정이 없으면(개발 환경) 빼지 않고 pose_ref 없이 둠 → baking.status = "not_configured".
+    결과는 pose_candidates.json에 다시 저장. 새 조합이 있었는데 하나도 못 구워 후보가 0개가 되면 RuntimeError(종료 코드 1)."""
+    d = Path(out)
+    cands = result["candidates"]
+    gen = [c for c in cands if not c.get("combo_ref")]
+    presets, vrm = os.environ.get("MICUT_PRESETS"), os.environ.get("MICUT_VRM")
+    script = os.environ.get("MICUT_COMBO_TO_POSE") or (presets and str(Path(presets) / "tools" / "combo-to-pose" / "combo_to_pose.mjs"))
+    info = {"status": "not_needed" if not gen else "not_configured", "dropped": []}
+    if gen and script and vrm:
+        version = (Path(presets) / "VERSION").read_text(encoding="utf-8").strip() if presets and (Path(presets) / "VERSION").exists() else None
+        info.update(presets_version=version, library_version=candidates.LIB["version"])
+        (d / "pose_candidates.json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+        (d / "poses_runtime" / "index.json").unlink(missing_ok=True)   # 이전 실행 결과를 잘못 읽지 않게
+        r = subprocess.run(["node", script, "--candidates", str(d / "pose_candidates.json"), "--model", vrm],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600)
+        index = d / "poses_runtime" / "index.json"
+        done = {x["candidate_id"]: x for x in json.loads(index.read_text(encoding="utf-8"))["converted"]} if index.exists() else {}
+        keep = []
+        for c in cands:
+            x = done.get(c["candidate_id"])
+            if c.get("combo_ref"):
+                keep.append(c)
+            elif x and x["ok"] and x.get("ik_supported"):
+                c["pose_ref"] = f"poses_runtime/{c['candidate_id']}.json"
+                keep.append(c)
+            else:
+                why = (x or {}).get("error") or ("IK가 받지 않는 기본 자세" if x and x["ok"] else (r.stderr.strip().splitlines() or ["변환기 결과 없음"])[-1])
+                info["dropped"].append({"candidate_id": c["candidate_id"], "reason": why})
+        info["status"] = "ok" if not info["dropped"] else ("partial" if len(info["dropped"]) < len(gen) else "failed")
+        result["candidates"] = keep
+        if not keep:
+            raise RuntimeError(f"pose_ref 굽기 실패로 후보가 남지 않음: {info['dropped']}")
+    result["baking"] = info
+    (d / "pose_candidates.json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
     return result
 
 

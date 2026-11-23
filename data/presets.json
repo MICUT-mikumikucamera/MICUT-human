@@ -1,5 +1,5 @@
 {
- "version": "0.6.0",
+ "version": "0.6.5",
  "model": "appearance-miku-vrm1",
  "convention": {
   "world": "meter, +X = character LEFT, +Y up, +Z forward (character faces +Z). floor y=0",
@@ -1138,6 +1138,40 @@
       "안쪽"
      ],
      "note": ""
+    },
+    {
+     "key": "kneeIn",
+     "label": "무릎 안으로 모으기(안짱다리)",
+     "unit": "m",
+     "min": 0.0,
+     "max": 0.07,
+     "default": 0.0,
+     "levels": {
+      "weak": 0.02,
+      "mid": 0.045,
+      "strong": 0.07
+     },
+     "kind": "position",
+     "signed": false,
+     "dirs": null,
+     "note": "무릎 목표를 몸 중심 쪽으로. 무릎이 펴져 있으면 효과가 작음 → B01 무릎 굽힘·L01 knee와 발끝 안쪽(toe)을 함께"
+    },
+    {
+     "key": "heel",
+     "label": "발뒤꿈치 들기(까치발)",
+     "unit": "deg",
+     "min": 0.0,
+     "max": 30.0,
+     "default": 0.0,
+     "levels": {
+      "weak": 10,
+      "mid": 20,
+      "strong": 30
+     },
+     "kind": "rotation",
+     "signed": false,
+     "dirs": null,
+     "note": "발목을 세워 발끝으로 섬. 발 접지 보정이 발끝을 바닥에 맞춤"
     }
    ],
    "id": "L01"
@@ -1206,6 +1240,23 @@
       "바깥",
       "안쪽"
      ],
+     "note": ""
+    },
+    {
+     "key": "heel",
+     "label": "발뒤꿈치 들기",
+     "unit": "deg",
+     "min": 0.0,
+     "max": 30.0,
+     "default": 0.0,
+     "levels": {
+      "weak": 10,
+      "mid": 20,
+      "strong": 30
+     },
+     "kind": "rotation",
+     "signed": false,
+     "dirs": null,
      "note": ""
     }
    ],
@@ -1556,6 +1607,23 @@
       "안쪽"
      ],
      "note": ""
+    },
+    {
+     "key": "heel",
+     "label": "발뒤꿈치 들기",
+     "unit": "deg",
+     "min": 0.0,
+     "max": 30.0,
+     "default": 0.0,
+     "levels": {
+      "weak": 10,
+      "mid": 20,
+      "strong": 30
+     },
+     "kind": "rotation",
+     "signed": false,
+     "dirs": null,
+     "note": "교차한 다리 발끝만 바닥에(모델 서기)"
     }
    ],
    "id": "L07"
@@ -3445,6 +3513,514 @@
     }
    ],
    "id": "A13"
+  },
+  "A14": {
+   "dirFrame": null,
+   "dirPriority": false,
+   "name": "가슴에 손 얹기",
+   "anchor": "chest",
+   "offset": [
+    0.035,
+    0.0,
+    0.125
+   ],
+   "pole": [
+    0.26,
+    -0.2,
+    0.05
+   ],
+   "fingerDir": [
+    -0.55,
+    0.83,
+    0.05
+   ],
+   "wrist": "W02",
+   "usage": "심쿵·맹세·부끄러움",
+   "contact": "chest",
+   "controls": [
+    {
+     "key": "up",
+     "label": "손 위치 상하",
+     "unit": "m",
+     "min": -0.04,
+     "max": 0.04,
+     "default": 0,
+     "levels": {
+      "weak": 0.013333333333333334,
+      "mid": 0.02666666666666667,
+      "strong": 0.04
+     },
+     "kind": "position",
+     "signed": true,
+     "dirs": [
+      "위",
+      "아래"
+     ],
+     "note": ""
+    },
+    {
+     "key": "side",
+     "label": "손 위치 좌우 (바깥+)",
+     "unit": "m",
+     "min": -0.04,
+     "max": 0.04,
+     "default": 0,
+     "levels": {
+      "weak": 0.013333333333333334,
+      "mid": 0.02666666666666667,
+      "strong": 0.04
+     },
+     "kind": "position",
+     "signed": true,
+     "dirs": [
+      "바깥",
+      "안쪽"
+     ],
+     "note": ""
+    },
+    {
+     "key": "fwd",
+     "label": "손 위치 앞뒤",
+     "unit": "m",
+     "min": -0.03,
+     "max": 0.03,
+     "default": 0,
+     "levels": {
+      "weak": 0.01,
+      "mid": 0.02,
+      "strong": 0.03
+     },
+     "kind": "position",
+     "signed": true,
+     "dirs": [
+      "앞",
+      "뒤"
+     ],
+     "note": ""
+    },
+    {
+     "key": "elbow",
+     "label": "팔꿈치 방향",
+     "unit": "deg",
+     "min": -60,
+     "max": 60,
+     "default": 0,
+     "levels": {
+      "weak": 20,
+      "mid": 40,
+      "strong": 60
+     },
+     "kind": "rotation",
+     "signed": true,
+     "dirs": [
+      "바깥/위",
+      "안쪽/아래"
+     ],
+     "note": ""
+    },
+    {
+     "key": "reach",
+     "label": "뻗는 정도",
+     "unit": "ratio",
+     "min": -0.3,
+     "max": 0.3,
+     "default": 0,
+     "levels": {
+      "weak": 0.1,
+      "mid": 0.2,
+      "strong": 0.3
+     },
+     "kind": "position",
+     "signed": true,
+     "dirs": [
+      "더 뻗기",
+      "덜 뻗기"
+     ],
+     "note": ""
+    }
+   ],
+   "id": "A14"
+  },
+  "A15": {
+   "dirFrame": null,
+   "dirPriority": false,
+   "name": "머리 위에 손 얹기",
+   "anchor": "head",
+   "offset": [
+    0.08,
+    0.14,
+    0.01
+   ],
+   "pole": [
+    0.3,
+    0.05,
+    -0.05
+   ],
+   "fingerDir": [
+    -1.0,
+    0.0,
+    0.25
+   ],
+   "wrist": "W04",
+   "usage": "데헷·머리 쓰다듬기",
+   "contact": "head",
+   "controls": [
+    {
+     "key": "up",
+     "label": "손 위치 상하",
+     "unit": "m",
+     "min": -0.04,
+     "max": 0.04,
+     "default": 0,
+     "levels": {
+      "weak": 0.013333333333333334,
+      "mid": 0.02666666666666667,
+      "strong": 0.04
+     },
+     "kind": "position",
+     "signed": true,
+     "dirs": [
+      "위",
+      "아래"
+     ],
+     "note": ""
+    },
+    {
+     "key": "side",
+     "label": "손 위치 좌우 (바깥+)",
+     "unit": "m",
+     "min": -0.04,
+     "max": 0.04,
+     "default": 0,
+     "levels": {
+      "weak": 0.013333333333333334,
+      "mid": 0.02666666666666667,
+      "strong": 0.04
+     },
+     "kind": "position",
+     "signed": true,
+     "dirs": [
+      "바깥",
+      "안쪽"
+     ],
+     "note": ""
+    },
+    {
+     "key": "fwd",
+     "label": "손 위치 앞뒤",
+     "unit": "m",
+     "min": -0.05,
+     "max": 0.05,
+     "default": 0,
+     "levels": {
+      "weak": 0.016666666666666666,
+      "mid": 0.03333333333333333,
+      "strong": 0.05
+     },
+     "kind": "position",
+     "signed": true,
+     "dirs": [
+      "앞",
+      "뒤"
+     ],
+     "note": ""
+    },
+    {
+     "key": "elbow",
+     "label": "팔꿈치 방향",
+     "unit": "deg",
+     "min": -60,
+     "max": 60,
+     "default": 0,
+     "levels": {
+      "weak": 20,
+      "mid": 40,
+      "strong": 60
+     },
+     "kind": "rotation",
+     "signed": true,
+     "dirs": [
+      "바깥/위",
+      "안쪽/아래"
+     ],
+     "note": ""
+    },
+    {
+     "key": "reach",
+     "label": "뻗는 정도",
+     "unit": "ratio",
+     "min": -0.3,
+     "max": 0.3,
+     "default": 0,
+     "levels": {
+      "weak": 0.1,
+      "mid": 0.2,
+      "strong": 0.3
+     },
+     "kind": "position",
+     "signed": true,
+     "dirs": [
+      "더 뻗기",
+      "덜 뻗기"
+     ],
+     "note": ""
+    }
+   ],
+   "id": "A15"
+  },
+  "A16": {
+   "dirFrame": null,
+   "dirPriority": false,
+   "name": "등 뒤로 손 보내기(뒷짐)",
+   "anchor": "hips",
+   "offset": [
+    0.08,
+    0.23,
+    -0.11
+   ],
+   "pole": [
+    0.3,
+    0.0,
+    -0.25
+   ],
+   "fingerDir": [
+    -0.85,
+    -0.45,
+    0.0
+   ],
+   "wrist": "W02",
+   "usage": "뒷짐·수줍게 서기",
+   "contact": "back",
+   "controls": [
+    {
+     "key": "up",
+     "label": "손 위치 상하",
+     "unit": "m",
+     "min": -0.04,
+     "max": 0.04,
+     "default": 0,
+     "levels": {
+      "weak": 0.013333333333333334,
+      "mid": 0.02666666666666667,
+      "strong": 0.04
+     },
+     "kind": "position",
+     "signed": true,
+     "dirs": [
+      "위",
+      "아래"
+     ],
+     "note": ""
+    },
+    {
+     "key": "side",
+     "label": "손 위치 좌우 (바깥+)",
+     "unit": "m",
+     "min": -0.04,
+     "max": 0.04,
+     "default": 0,
+     "levels": {
+      "weak": 0.013333333333333334,
+      "mid": 0.02666666666666667,
+      "strong": 0.04
+     },
+     "kind": "position",
+     "signed": true,
+     "dirs": [
+      "바깥",
+      "안쪽"
+     ],
+     "note": ""
+    },
+    {
+     "key": "fwd",
+     "label": "손 위치 앞뒤",
+     "unit": "m",
+     "min": -0.04,
+     "max": 0.04,
+     "default": 0,
+     "levels": {
+      "weak": 0.013333333333333334,
+      "mid": 0.02666666666666667,
+      "strong": 0.04
+     },
+     "kind": "position",
+     "signed": true,
+     "dirs": [
+      "앞",
+      "뒤"
+     ],
+     "note": ""
+    },
+    {
+     "key": "elbow",
+     "label": "팔꿈치 방향",
+     "unit": "deg",
+     "min": -60,
+     "max": 60,
+     "default": 0,
+     "levels": {
+      "weak": 20,
+      "mid": 40,
+      "strong": 60
+     },
+     "kind": "rotation",
+     "signed": true,
+     "dirs": [
+      "바깥/위",
+      "안쪽/아래"
+     ],
+     "note": ""
+    },
+    {
+     "key": "reach",
+     "label": "뻗는 정도",
+     "unit": "ratio",
+     "min": -0.3,
+     "max": 0.3,
+     "default": 0,
+     "levels": {
+      "weak": 0.1,
+      "mid": 0.2,
+      "strong": 0.3
+     },
+     "kind": "position",
+     "signed": true,
+     "dirs": [
+      "더 뻗기",
+      "덜 뻗기"
+     ],
+     "note": ""
+    }
+   ],
+   "id": "A16"
+  },
+  "A17": {
+   "dirFrame": "head",
+   "dirPriority": false,
+   "name": "턱 괴기(손등에 턱)",
+   "anchor": "head",
+   "offset": [
+    0.035,
+    -0.1,
+    0.1
+   ],
+   "pole": [
+    0.12,
+    -0.6,
+    0.35
+   ],
+   "fingerDir": [
+    -0.6,
+    0.75,
+    0.2
+   ],
+   "wrist": "W02",
+   "usage": "생각하기·턱 괴기",
+   "contact": "chin",
+   "controls": [
+    {
+     "key": "up",
+     "label": "손 위치 상하",
+     "unit": "m",
+     "min": -0.03,
+     "max": 0.03,
+     "default": 0,
+     "levels": {
+      "weak": 0.01,
+      "mid": 0.02,
+      "strong": 0.03
+     },
+     "kind": "position",
+     "signed": true,
+     "dirs": [
+      "위",
+      "아래"
+     ],
+     "note": ""
+    },
+    {
+     "key": "side",
+     "label": "손 위치 좌우 (바깥+)",
+     "unit": "m",
+     "min": -0.03,
+     "max": 0.03,
+     "default": 0,
+     "levels": {
+      "weak": 0.01,
+      "mid": 0.02,
+      "strong": 0.03
+     },
+     "kind": "position",
+     "signed": true,
+     "dirs": [
+      "바깥",
+      "안쪽"
+     ],
+     "note": ""
+    },
+    {
+     "key": "fwd",
+     "label": "손 위치 앞뒤",
+     "unit": "m",
+     "min": -0.03,
+     "max": 0.03,
+     "default": 0,
+     "levels": {
+      "weak": 0.01,
+      "mid": 0.02,
+      "strong": 0.03
+     },
+     "kind": "position",
+     "signed": true,
+     "dirs": [
+      "앞",
+      "뒤"
+     ],
+     "note": ""
+    },
+    {
+     "key": "elbow",
+     "label": "팔꿈치 방향",
+     "unit": "deg",
+     "min": -60,
+     "max": 60,
+     "default": 0,
+     "levels": {
+      "weak": 20,
+      "mid": 40,
+      "strong": 60
+     },
+     "kind": "rotation",
+     "signed": true,
+     "dirs": [
+      "바깥/위",
+      "안쪽/아래"
+     ],
+     "note": ""
+    },
+    {
+     "key": "reach",
+     "label": "뻗는 정도",
+     "unit": "ratio",
+     "min": -0.3,
+     "max": 0.3,
+     "default": 0,
+     "levels": {
+      "weak": 0.1,
+      "mid": 0.2,
+      "strong": 0.3
+     },
+     "kind": "position",
+     "signed": true,
+     "dirs": [
+      "더 뻗기",
+      "덜 뻗기"
+     ],
+     "note": ""
+    }
+   ],
+   "id": "A17"
   }
  },
  "wrists": {
@@ -5002,6 +5578,231 @@
     }
    ],
    "id": "H11"
+  },
+  "H13": {
+   "id": "H13",
+   "name": "엄지 척",
+   "curls": {
+    "Index": [
+     65,
+     80,
+     55
+    ],
+    "Middle": [
+     70,
+     85,
+     55
+    ],
+    "Ring": [
+     75,
+     90,
+     55
+    ],
+    "Little": [
+     75,
+     90,
+     55
+    ],
+    "Thumb": [
+     0,
+     4,
+     2
+    ]
+   },
+   "spread": {
+    "Thumb": -20
+   },
+   "gesture": [
+    "Thumb"
+   ],
+   "controls": [
+    {
+     "key": "fold",
+     "label": "나머지 손가락 쥐는 정도",
+     "unit": "ratio",
+     "min": 0.7,
+     "max": 1.1,
+     "default": 1.0,
+     "levels": {
+      "weak": 0.8,
+      "mid": 0.95,
+      "strong": 1.1
+     },
+     "kind": "shape",
+     "signed": false,
+     "dirs": null,
+     "note": ""
+    }
+   ]
+  },
+  "H14": {
+   "id": "H14",
+   "name": "고양이 손(냥냥)",
+   "curls": {
+    "Index": [
+     55,
+     85,
+     60
+    ],
+    "Middle": [
+     58,
+     88,
+     60
+    ],
+    "Ring": [
+     60,
+     88,
+     60
+    ],
+    "Little": [
+     62,
+     88,
+     60
+    ],
+    "Thumb": [
+     20,
+     30,
+     20
+    ]
+   },
+   "spread": {
+    "Thumb": 35,
+    "Little": 4
+   },
+   "controls": [
+    {
+     "key": "curl",
+     "label": "말아쥔 정도",
+     "unit": "ratio",
+     "min": 0.7,
+     "max": 1.15,
+     "default": 1.0,
+     "levels": {
+      "weak": 0.8,
+      "mid": 1.0,
+      "strong": 1.15
+     },
+     "kind": "shape",
+     "signed": false,
+     "dirs": null,
+     "note": "손가락 첫 마디는 덜, 끝 마디는 더 굽혀 둥근 발 모양"
+    }
+   ]
+  },
+  "H15": {
+   "id": "H15",
+   "name": "손가락 총(엄지·검지 L)",
+   "curls": {
+    "Index": [
+     0,
+     2,
+     2
+    ],
+    "Middle": [
+     70,
+     85,
+     55
+    ],
+    "Ring": [
+     75,
+     90,
+     55
+    ],
+    "Little": [
+     75,
+     90,
+     55
+    ],
+    "Thumb": [
+     0,
+     4,
+     2
+    ]
+   },
+   "spread": {
+    "Index": -4,
+    "Thumb": -35
+   },
+   "gesture": [
+    "Thumb",
+    "Index"
+   ],
+   "controls": [
+    {
+     "key": "fold",
+     "label": "나머지 손가락 쥐는 정도",
+     "unit": "ratio",
+     "min": 0.7,
+     "max": 1.1,
+     "default": 1.0,
+     "levels": {
+      "weak": 0.8,
+      "mid": 0.95,
+      "strong": 1.1
+     },
+     "kind": "shape",
+     "signed": false,
+     "dirs": null,
+     "note": ""
+    }
+   ]
+  },
+  "H16": {
+   "id": "H16",
+   "name": "새끼손가락 걸기(약속)",
+   "curls": {
+    "Index": [
+     70,
+     85,
+     55
+    ],
+    "Middle": [
+     72,
+     88,
+     55
+    ],
+    "Ring": [
+     75,
+     90,
+     55
+    ],
+    "Little": [
+     10,
+     15,
+     10
+    ],
+    "Thumb": [
+     30,
+     40,
+     25
+    ]
+   },
+   "spread": {
+    "Little": 10,
+    "Thumb": 55
+   },
+   "gesture": [
+    "Little"
+   ],
+   "controls": [
+    {
+     "key": "fold",
+     "label": "나머지 손가락 쥐는 정도",
+     "unit": "ratio",
+     "min": 0.7,
+     "max": 1.1,
+     "default": 1.0,
+     "levels": {
+      "weak": 0.8,
+      "mid": 0.95,
+      "strong": 1.1
+     },
+     "kind": "shape",
+     "signed": false,
+     "dirs": null,
+     "note": ""
+    }
+   ]
   }
  },
  "head": {
@@ -5567,7 +6368,7 @@
   "C08": {
    "name": "대파 잡기",
    "arms": [
-    "A08",
+    null,
     null
    ],
    "wrists": [
@@ -5578,11 +6379,15 @@
     "H11",
     null
    ],
-   "keep": "손과 소품의 위치·방향·그립",
+   "keep": "손과 소품의 위치·방향·그립. 대파가 머리·몸통을 관통하지 않음",
    "relation": {
     "propInHand": [
      0.0,
      0.02
+    ],
+    "propClearance": [
+     -0.01,
+     1.0
     ]
    },
    "prop": "leek",
@@ -5623,8 +6428,32 @@
      "signed": true,
      "dirs": null,
      "note": ""
+    },
+    {
+     "key": "hold",
+     "label": "잡는 위치 (대파 아래끝부터)",
+     "unit": "ratio",
+     "min": 0.15,
+     "max": 0.85,
+     "default": 0.5,
+     "levels": {
+      "weak": 0.25,
+      "mid": 0.5,
+      "strong": 0.75
+     },
+     "kind": "position",
+     "signed": false,
+     "dirs": null,
+     "note": "0.3 = 흰 줄기 아래쪽을 잡아 잎이 손 위로 길게 올라감"
     }
    ],
+   "armSuggest": [
+    "A10",
+    "A11",
+    "A01",
+    "A08"
+   ],
+   "note": "v0.6.4: 팔은 세트가 정하지 않음(팔 파츠로 선택). 대파는 손바닥을 가로지르는 방향 = 주먹 축. 손가락이 앞을 향하는 팔(A10·A11)+W05면 대파가 세워짐",
    "id": "C08"
   },
   "C09": {
@@ -5693,6 +6522,130 @@
    ],
    "note": "요청 목록(C01~C08)에 없던 항목. v0.5 컬렉션 GDG를 잇는 추가 세트",
    "id": "C09"
+  },
+  "C10": {
+   "id": "C10",
+   "name": "뒷짐(양손 등 뒤로 모으기)",
+   "arms": [
+    "A16",
+    "A16"
+   ],
+   "wrists": [
+    "W02",
+    "W02"
+   ],
+   "fingers": [
+    "H01",
+    "H01"
+   ],
+   "keep": "양손이 엉덩이 위 등 뒤에서 모임",
+   "relation": {
+    "handDistance": [
+     0.0,
+     0.14
+    ]
+   },
+   "controls": [
+    {
+     "key": "gap",
+     "label": "양손 간격",
+     "unit": "m",
+     "min": 0.0,
+     "max": 0.12,
+     "default": 0.04,
+     "levels": {
+      "weak": 0.02,
+      "mid": 0.06,
+      "strong": 0.12
+     },
+     "kind": "position",
+     "signed": false,
+     "dirs": null,
+     "note": ""
+    },
+    {
+     "key": "height",
+     "label": "높이",
+     "unit": "m",
+     "min": -0.06,
+     "max": 0.06,
+     "default": 0.0,
+     "levels": {
+      "weak": 0.02,
+      "mid": 0.04,
+      "strong": 0.06
+     },
+     "kind": "position",
+     "signed": true,
+     "dirs": [
+      "위",
+      "아래"
+     ],
+     "note": ""
+    }
+   ]
+  },
+  "C11": {
+   "id": "C11",
+   "name": "냥냥(양손 고양이 손)",
+   "arms": [
+    "A03",
+    "A03"
+   ],
+   "wrists": [
+    "W01",
+    "W01"
+   ],
+   "fingers": [
+    "H14",
+    "H14"
+   ],
+   "keep": "양손 고양이 손을 얼굴 양옆 볼 높이에",
+   "relation": {
+    "handDistance": [
+     0.18,
+     0.4
+    ]
+   },
+   "controls": [
+    {
+     "key": "gap",
+     "label": "얼굴에서 띄우는 거리",
+     "unit": "m",
+     "min": 0.0,
+     "max": 0.08,
+     "default": 0.03,
+     "levels": {
+      "weak": 0.01,
+      "mid": 0.03,
+      "strong": 0.08
+     },
+     "kind": "position",
+     "signed": false,
+     "dirs": null,
+     "note": ""
+    },
+    {
+     "key": "height",
+     "label": "높이",
+     "unit": "m",
+     "min": -0.08,
+     "max": 0.06,
+     "default": 0.0,
+     "levels": {
+      "weak": 0.03,
+      "mid": 0.05,
+      "strong": 0.08
+     },
+     "kind": "position",
+     "signed": true,
+     "dirs": [
+      "위",
+      "아래"
+     ],
+     "note": ""
+    }
+   ]
   }
  },
  "expressions": {
@@ -5794,6 +6747,62 @@
    "supported": false,
    "note": "blinkLeft/Right 바인딩 없음",
    "id": "E08"
+  },
+  "E12": {
+   "id": "E12",
+   "name": "고양이 입 미소(ω)",
+   "values": {},
+   "morphs": {
+    "ω": 1.0,
+    "笑い目": 0.0,
+    "にこり": 0.6
+   },
+   "note": "원본 모프 ω(고양이 입)·にこり"
+  },
+  "E13": {
+   "id": "E13",
+   "name": "득의양양(にやり)",
+   "values": {},
+   "morphs": {
+    "にやり": 0.9,
+    "ｷﾘｯ": 0.6,
+    "じと目": 0.25
+   },
+   "note": "한쪽 입꼬리 올린 웃음 + 또렷한 눈썹"
+  },
+  "E14": {
+   "id": "E14",
+   "name": "곤란·수줍음(困る)",
+   "values": {
+    "relaxed": 0.2
+   },
+   "morphs": {
+    "困る": 0.9,
+    "たれ目": 0.4,
+    "ω□": 0.3
+   },
+   "note": "처진 눈썹 + 작게 벌린 입"
+  },
+  "E15": {
+   "id": "E15",
+   "name": "눈 감고 활짝 웃음",
+   "values": {
+    "happy": 1.0
+   },
+   "morphs": {
+    "わらい口": 0.8
+   },
+   "note": "happy(웃는 눈 감기) + 웃는 입"
+  },
+  "E16": {
+   "id": "E16",
+   "name": "째려보기(じと目)",
+   "values": {},
+   "morphs": {
+    "じと目": 0.8,
+    "えー": 0.4
+   },
+   "note": "반쯤 감은 눈 + 불만 입"
   }
  },
  "gazeTargets": {
@@ -5806,6 +6815,7 @@
  },
  "combos": {
   "MV01": {
+   "schema": "micut-pose-combo/0.6",
    "base": {
     "id": "B01",
     "params": {
@@ -5813,28 +6823,31 @@
     }
    },
    "torso": {
-    "T06": 15,
-    "T02": -0.02
+    "T09": 16,
+    "T06": 14,
+    "T02": -0.04
    },
    "head": {
-    "N02": 14,
-    "N01": 0
+    "N02": 16,
+    "N01": -6
    },
    "arms": {
     "left": {
      "id": "A02",
      "params": {
-      "fwd": -0.06,
-      "side": 0.02,
-      "reach": 0.1
+      "reach": 0.06,
+      "up": -0.03,
+      "side": -0.02,
+      "elbow": -40
      }
     },
     "right": {
      "id": "A02",
      "params": {
-      "fwd": -0.06,
-      "side": 0.02,
-      "reach": 0.1
+      "reach": 0.06,
+      "up": -0.03,
+      "side": -0.02,
+      "elbow": -40
      }
     }
    },
@@ -5852,13 +6865,13 @@
     "left": {
      "id": "H02",
      "params": {
-      "open": 1.0
+      "open": 0.9
      }
     },
     "right": {
      "id": "H02",
      "params": {
-      "open": 1.0
+      "open": 0.9
      }
     }
    },
@@ -5894,36 +6907,37 @@
     "id": "MV01",
     "name": "모니터링",
     "status": "시각 검수 완료",
-    "notes": "화면 점유율('꽉 채움')은 camera.framing 으로 별도 저장(관절 자세와 분리).",
-    "remaining": "팔을 뒤로 최대로 빼서 손 목표가 팔 길이를 7.6cm 넘음(자동 당김). '화면 꽉 채움'은 camera.framing 으로만 저장, 카메라 자동 구도 미구현. 눈 강조 morph 없음."
-   },
-   "schema": "micut-pose-combo/0.6"
+    "notes": "상체 앞으로 기울이고 고개 꺾기, 양팔 뒤로(A02), 손 반쯤 펴기",
+    "remaining": "v0.6.5: 팔꿈치가 옆으로 꺾이던 자세를 메모(\"팔은 뒤로 쭉 빼기, 엉덩이 쪽으로 / 손은 펴기\")대로 — A02 뻗기 +0.06·팔꿈치 안쪽/아래 40°·손 90% 펴기. 고관절 접기 16°+몸통 숙임 14°로 카메라 쪽으로 기울임, 고개 갸웃 16°"
+   }
   },
   "MV02": {
+   "schema": "micut-pose-combo/0.6",
    "base": {
     "id": "B01",
     "params": {}
    },
    "torso": {
-    "T06": 18
+    "T06": 18,
+    "T08": -8
    },
    "arms": {
     "left": {
      "id": "A03",
      "params": {
-      "up": -0.03,
-      "side": -0.03,
-      "fwd": 0.04,
-      "elbow": -20
+      "up": -0.04,
+      "side": -0.02,
+      "fwd": 0.05,
+      "elbow": -25
      }
     },
     "right": {
-     "id": "A08",
+     "id": "A11",
      "params": {
-      "up": 0.02,
-      "side": 0.06,
-      "fwd": -0.02,
-      "elbow": 30
+      "up": 0.1,
+      "fwd": 0.12,
+      "reach": -0.2,
+      "elbow": -20
      }
     }
    },
@@ -5934,9 +6948,7 @@
     },
     "right": {
      "id": "W05",
-     "params": {
-      "flex": 20
-     }
+     "params": {}
     }
    },
    "fingers": {
@@ -5979,11 +6991,11 @@
     "name": "미쿠미쿠하게 해줄게 v1",
     "status": "시각 검수 완료",
     "notes": "왼팔=얼굴 옆 높게, 오른팔=가슴 앞 낮게 → 비대칭.",
-    "remaining": "마이크 소품 제외. 비대칭 팔은 작성자 해석."
-   },
-   "schema": "micut-pose-combo/0.6"
+    "remaining": "v0.6.5: 레퍼런스대로 비대칭 주먹 춤 — 오른팔은 옆으로 벌려 주먹을 어깨 높이로(A11 위 10cm·앞 12cm), 왼주먹은 얼굴 옆(A03). 몸통 오른쪽 비틀기 8°. 마이크 소품은 제외"
+   }
   },
   "MV03": {
+   "schema": "micut-pose-combo/0.6",
    "base": {
     "id": "B01",
     "params": {}
@@ -6090,10 +7102,10 @@
       "footX": -0.02
      }
     }
-   },
-   "schema": "micut-pose-combo/0.6"
+   }
   },
   "MV04": {
+   "schema": "micut-pose-combo/0.6",
    "base": {
     "id": "B02",
     "params": {
@@ -6105,7 +7117,10 @@
     "right": {
      "id": "L01",
      "params": {
-      "footX": -0.01
+      "footX": -0.01,
+      "kneeIn": 0.04,
+      "heel": 20,
+      "toe": -10
      }
     }
    },
@@ -6150,11 +7165,11 @@
     "name": "래빗홀",
     "status": "시각 검수 완료",
     "notes": "토끼 귀 관계(C03)를 세트로 고정. 다리는 B02 체중 이동으로 약하게 표현(필수 아님).",
-    "remaining": "토끼 귀 손가락은 편 손+손가락 뿌리 굽힘 근사. 요염한 다리는 B02 체중 이동으로 약하게만."
-   },
-   "schema": "micut-pose-combo/0.6"
+    "remaining": "v0.6.5: 메모의 \"요염한 다리\"를 새 파츠로 — 오른다리 무릎 안으로 4cm + 까치발 20° + 발끝 안쪽 10°"
+   }
   },
   "MV05": {
+   "schema": "micut-pose-combo/0.6",
    "base": {
     "id": "B01",
     "params": {}
@@ -6245,10 +7260,10 @@
     "status": "시각 검수 완료",
     "notes": "기존 A03 얼굴 옆 팔 + W01 손목 안쪽 회전 + H07 OK 조합. 고리가 얼굴 눈·이마 옆에 오도록 손 목표 조절.",
     "remaining": "다리 교차 무릎 간격 6.7cm로 겹침 경고(렌더상 관통은 보이지 않음). 골반 1.4cm 자동 하강."
-   },
-   "schema": "micut-pose-combo/0.6"
+   }
   },
   "MV06": {
+   "schema": "micut-pose-combo/0.6",
    "base": {
     "id": "B01",
     "params": {}
@@ -6327,10 +7342,10 @@
     "status": "시각 검수 완료",
     "notes": "",
     "remaining": "포옹 팔 끝이 팔 길이를 2.4cm 넘어 자동 당김."
-   },
-   "schema": "micut-pose-combo/0.6"
+   }
   },
   "MV07": {
+   "schema": "micut-pose-combo/0.6",
    "base": {
     "id": "B01",
     "params": {}
@@ -6339,20 +7354,21 @@
     "left": {
      "id": "L01",
      "params": {
-      "footZ": 0.05
+      "footZ": 0.08
      }
     },
     "right": {
      "id": "L01",
      "params": {
-      "footZ": 0.05
+      "footZ": 0.08
      }
     }
    },
    "torso": {
-    "T02": -0.08,
-    "T05": 10,
-    "T06": 22
+    "T02": -0.12,
+    "T05": 25,
+    "T09": 30,
+    "T06": 10
    },
    "coop": {
     "id": "C06",
@@ -6409,27 +7425,33 @@
     "id": "MV07",
     "name": "미라클 페인트",
     "status": "시각 검수 완료",
-    "notes": "오른손 볼콕(C06), 왼손 펼치기(A11+H03), 발은 앞으로(L01 footZ).",
-    "remaining": "볼콕을 얼굴 메시에서 측정한 실제 볼 표면에 맞춤(이전 기준점은 턱 아래였음). 손 쪽으로 고개 갸웃 10°, 볼이 보이게 8° 돌림. 왼손 펼침 목표 2.7cm 당김."
-   },
-   "schema": "micut-pose-combo/0.6"
+    "notes": "오른손 볼콕(C06), 왼손 펼치기(A11+H03), 발은 앞으로(L01 footZ 8cm). v0.6.4: 골반 뒤로 12cm·골반 앞 기울임 25°·고관절 접기(T09) 30°·몸통 숙임 10°로 엉덩이를 뒤로 빼고 허리를 접음",
+    "remaining": "깊게 숙여 카메라 시선이 고개 한계(아래 40°)에 걸려 제한됨. 볼콕을 얼굴 메시에서 측정한 실제 볼 표면에 맞춤(이전 기준점은 턱 아래였음). 손 쪽으로 고개 갸웃 10°, 볼이 보이게 8° 돌림. 왼손 펼침 목표 2.7cm 당김."
+   }
   },
   "MV08": {
+   "schema": "micut-pose-combo/0.6",
    "base": {
     "id": "B01",
-    "params": {}
+    "params": {
+     "kneeBend": 0.015
+    }
    },
    "legs": {
     "left": {
      "id": "L01",
      "params": {
-      "footX": -0.012
+      "footX": -0.012,
+      "kneeIn": 0.03,
+      "toe": -10
      }
     },
     "right": {
      "id": "L01",
      "params": {
-      "footX": -0.012
+      "footX": -0.012,
+      "kneeIn": 0.03,
+      "toe": -10
      }
     }
    },
@@ -6505,11 +7527,11 @@
     "name": "심해 소녀",
     "status": "시각 검수 완료",
     "notes": "위를 보는 얼굴: N03 위 25° + 눈 lookUp(E09).",
-    "remaining": "위로 뻗은 팔은 최대 도달로 10.9cm 당김(=완전히 편 팔). 얼굴 위 25° + 눈 lookUp."
-   },
-   "schema": "micut-pose-combo/0.6"
+    "remaining": "v0.6.5: 메모의 \"매우 오므린 다리\"를 새 파츠로 — 양 무릎 안으로 3cm·발끝 안쪽 10°·무릎 살짝 굽힘. 위로 뻗은 팔은 완전히 편 상태(10.9cm 당김)"
+   }
   },
   "MV09": {
+   "schema": "micut-pose-combo/0.6",
    "base": {
     "id": "B01",
     "params": {}
@@ -6589,10 +7611,10 @@
     "status": "시각 검수 완료",
     "notes": "벽 접촉 조건(wall) + 양손 가슴 앞 모으기(C04) + 덜 편 손(H01 1.3).",
     "remaining": "메모의 '서서 기대는' 변형. 원본 이미지의 누운 자세는 구현하지 않음. 벽은 제작용 프록시이며 등-벽 접촉 메시 검증 아님."
-   },
-   "schema": "micut-pose-combo/0.6"
+   }
   },
   "MV10": {
+   "schema": "micut-pose-combo/0.6",
    "base": {
     "id": "B01",
     "params": {}
@@ -6665,10 +7687,10 @@
     "status": "시각 검수 완료",
     "notes": "몸 -25° + 머리 -35° = 카메라 기준 얼굴 옆 방향. 오른손 검지 가리키기.",
     "remaining": "판사봉 제외. 몸 -25° + 머리 -35°로 얼굴 옆."
-   },
-   "schema": "micut-pose-combo/0.6"
+   }
   },
   "MV11": {
+   "schema": "micut-pose-combo/0.6",
    "base": {
     "id": "B01",
     "params": {
@@ -6679,7 +7701,7 @@
     "id": "C05",
     "params": {
      "gap": 0.03,
-     "height": 0.0
+     "height": -0.01
     }
    },
    "gaze": {
@@ -6687,6 +7709,20 @@
    },
    "expression": {
     "id": "E00"
+   },
+   "arms": {
+    "left": {
+     "id": "A01",
+     "params": {
+      "fwd": 0.05
+     }
+    },
+    "right": {
+     "id": "A01",
+     "params": {
+      "fwd": 0.05
+     }
+    }
    },
    "camera": {
     "view": "front",
@@ -6709,13 +7745,13 @@
    "meta": {
     "id": "MV11",
     "name": "익명 M",
-    "status": "문제 있음",
+    "status": "시각 검수 완료",
     "notes": "",
-    "remaining": "양손을 치마 앞에 모으면 전완이 몸통 캡슐에 2.6cm 겹침(근사 검사). 렌더상 큰 관통은 보이지 않으나 미해결로 둠."
-   },
-   "schema": "micut-pose-combo/0.6"
+    "remaining": "v0.6.5: 양손을 앞으로 5cm·1cm 낮춰 전완-몸통 캡슐 겹침(2.6cm, 문제 있음) 해소"
+   }
   },
   "MV12": {
+   "schema": "micut-pose-combo/0.6",
    "base": {
     "id": "B13",
     "params": {
@@ -6829,10 +7865,10 @@
       "anklePitch": 120
      }
     }
-   },
-   "schema": "micut-pose-combo/0.6"
+   }
   },
   "MV13": {
+   "schema": "micut-pose-combo/0.6",
    "base": {
     "id": "B01",
     "params": {
@@ -6847,20 +7883,31 @@
    },
    "arms": {
     "right": {
-     "id": "A04",
-     "params": {}
+     "id": "A03",
+     "params": {
+      "up": 0.04,
+      "fwd": 0.04,
+      "side": -0.01,
+      "elbow": 10
+     }
     }
    },
    "wrists": {
     "right": {
-     "id": "W04",
-     "params": {}
+     "id": "W01",
+     "params": {
+      "faceCamera": 1,
+      "roll": 35,
+      "flex": -15
+     }
     }
    },
    "fingers": {
     "right": {
-     "id": "H02",
-     "params": {}
+     "id": "H05",
+     "params": {
+      "vSpread": 24
+     }
     }
    },
    "gaze": {
@@ -6868,6 +7915,9 @@
    },
    "expression": {
     "id": "E11"
+   },
+   "head": {
+    "N02": -8
    },
    "camera": {
     "view": "front",
@@ -6892,12 +7942,12 @@
     "id": "MV13",
     "name": "메스머라이저",
     "status": "시각 검수 완료",
-    "notes": "",
-    "remaining": "메모·요청서의 경례로 구현. 표정 E11(눈 크게 뜨고 웃는 입: 원본 모프 びっくり·わらい口·にこり). 이미지의 눈 옆 브이는 오른손가락만 H05로 바꾸면 됨."
-   },
-   "schema": "micut-pose-combo/0.6"
+    "notes": "오른손 눈 옆 비스듬한 브이(A03+W01+H05), 왼손 허리(C07), 다리 약간 벌림",
+    "remaining": "v0.6.5: 경례(A04+H02) → 레퍼런스대로 눈 옆 브이. 팔을 들어 손목이 눈가·관자놀이 옆에 오도록(A03 위 4cm·앞 4cm·안쪽 1cm·팔꿈치 바깥 10°), 손바닥 카메라 향함, 브이를 얼굴 쪽으로 35° 비스듬히, 손목 펴기 15°로 팔토시 밖으로. 고개 손 쪽 갸웃 8°. 윙크는 모델 미지원(E08)이라 E11"
+   }
   },
   "MV14": {
+   "schema": "micut-pose-combo/0.6",
    "base": {
     "id": "B01",
     "params": {}
@@ -6922,7 +7972,7 @@
      "params": {
       "up": 0.03,
       "side": 0.05,
-      "fwd": -0.125,
+      "fwd": -0.1,
       "elbow": -40
      }
     },
@@ -6931,7 +7981,7 @@
      "params": {
       "up": 0.03,
       "side": 0.05,
-      "fwd": -0.125,
+      "fwd": -0.1,
       "elbow": -40
      }
     }
@@ -6992,11 +8042,11 @@
     "name": "지금 당장 윤회",
     "status": "시각 검수 완료",
     "notes": "A08 가슴 앞 팔을 몸 쪽으로 당기고(fwd -12.5cm) 팔꿈치 안쪽(elbow -40°), 주먹.",
-    "remaining": "팔꿈치 굽힘 154°로 팔토시 겹침 경고(렌더상 커프가 손목을 일부 가림)."
-   },
-   "schema": "micut-pose-combo/0.6"
+    "remaining": "v0.6.5: 손을 2.5cm 앞으로 빼 팔꿈치 굽힘 153°→145°(팔토시 겹침 경고는 남음, 렌더상 손목 일부 가림)"
+   }
   },
   "MV15": {
+   "schema": "micut-pose-combo/0.6",
    "base": {
     "id": "B01",
     "params": {}
@@ -7075,37 +8125,54 @@
     "status": "시각 검수 완료",
     "notes": "",
     "remaining": "H08을 엄지·검지·중지로 수정(참고 이미지 확대 확인). 팔을 어깨 높이로 올리고 손가락이 얼굴 쪽. 혀 내민 표정 morph 없음(E06 대체)."
-   },
-   "schema": "micut-pose-combo/0.6"
+   }
   },
   "COL_GYARU": {
    "schema": "micut-pose-combo/0.6",
    "base": {
-    "id": "B01",
-    "params": {}
+    "id": "B02",
+    "params": {
+     "supportSide": 1,
+     "shift": 0.02
+    }
    },
-   "gaze": {
-    "target": "camera"
+   "head": {
+    "N02": 8
    },
    "expression": {
-    "id": "E01"
+    "id": "E11"
    },
-   "meta": {
-    "id": "COL_GYARU",
-    "name": "갸루 피스",
-    "status": "시각 검토용",
-    "notes": "기존 컬렉션 12종 · v0.6 파츠 조합"
+   "torso": {
+    "T06": 6
    },
    "arms": {
-    "right": {
-     "id": "A03",
+    "left": {
+     "id": "A10",
      "params": {
-      "up": -0.05,
-      "fwd": 0.06
+      "side": 0.1,
+      "up": 0.04,
+      "reach": -0.2,
+      "elbow": 45
+     }
+    },
+    "right": {
+     "id": "A10",
+     "params": {
+      "side": 0.1,
+      "up": 0.04,
+      "reach": -0.2,
+      "elbow": 45
      }
     }
    },
    "wrists": {
+    "left": {
+     "id": "W01",
+     "params": {
+      "roll": 90,
+      "faceCamera": 1
+     }
+    },
     "right": {
      "id": "W01",
      "params": {
@@ -7115,141 +8182,262 @@
     }
    },
    "fingers": {
+    "left": {
+     "id": "H05",
+     "params": {
+      "vSpread": 26
+     }
+    },
     "right": {
      "id": "H05",
-     "params": {}
+     "params": {
+      "vSpread": 26
+     }
     }
+   },
+   "gaze": {
+    "target": "camera"
+   },
+   "meta": {
+    "id": "COL_GYARU",
+    "name": "갸루 피스",
+    "status": "시각 검토용",
+    "notes": "기존 컬렉션 12종 · v0.6 파츠 조합 · v0.6.4 정교화(2026-11-18)",
+    "remaining": "v0.6.5: 기본 양손(사용자 레퍼런스 그림). 손을 가슴 높이로 올리고(A10 위 4cm·바깥 10cm·팔꿈치 바깥 45°) 브이가 아래로, 손바닥 카메라 향함. 한손 버전 = 왼팔·손목·손가락을 A01/W05/H01로. 윙크는 모델 미지원이라 E11"
    }
   },
   "COL_V": {
    "schema": "micut-pose-combo/0.6",
    "base": {
-    "id": "B01",
-    "params": {}
+    "id": "B02",
+    "params": {
+     "supportSide": 1,
+     "shift": 0.03
+    }
    },
-   "gaze": {
-    "target": "camera"
+   "head": {
+    "N02": -8
    },
    "expression": {
-    "id": "E01"
+    "id": "E11"
    },
-   "meta": {
-    "id": "COL_V",
-    "name": "브이",
-    "status": "시각 검토용",
-    "notes": "기존 컬렉션 12종 · v0.6 파츠 조합"
+   "coop": {
+    "id": "C07",
+    "params": {
+     "side": 1
+    }
    },
    "arms": {
     "right": {
      "id": "A03",
-     "params": {}
+     "params": {
+      "side": 0.04,
+      "fwd": 0.05,
+      "elbow": -20
+     }
     }
    },
    "wrists": {
     "right": {
      "id": "W01",
      "params": {
-      "faceCamera": 1
+      "faceCamera": 1,
+      "flex": -20,
+      "dev": -8
      }
     }
    },
    "fingers": {
     "right": {
      "id": "H05",
-     "params": {}
+     "params": {
+      "vSpread": 28
+     }
     }
+   },
+   "gaze": {
+    "target": "camera"
+   },
+   "meta": {
+    "id": "COL_V",
+    "name": "브이",
+    "status": "시각 검토용",
+    "notes": "기존 컬렉션 12종 · v0.6 파츠 조합 · v0.6.4 정교화(2026-11-18)",
+    "remaining": "왼손 허리(C07) 추가, 오른손 브이 손목을 펴서 팔토시에 가리지 않게, 브이 벌림 28°. 공통: B02 한쪽 다리에 체중(3cm)·고개 갸웃·밝은 표정으로 차렷 자세의 경직 완화"
    }
   },
   "COL_HALF": {
    "schema": "micut-pose-combo/0.6",
    "base": {
-    "id": "B01",
-    "params": {}
+    "id": "B02",
+    "params": {
+     "supportSide": 1,
+     "shift": 0.03
+    }
+   },
+   "head": {
+    "N02": -8
+   },
+   "expression": {
+    "id": "E10"
+   },
+   "arms": {
+    "right": {
+     "id": "A05",
+     "params": {
+      "side": 0.04,
+      "up": -0.02
+     }
+    }
+   },
+   "wrists": {
+    "right": {
+     "id": "W05",
+     "params": {}
+    }
+   },
+   "fingers": {
+    "right": {
+     "id": "H09"
+    }
    },
    "gaze": {
     "target": "camera"
-   },
-   "expression": {
-    "id": "E01"
    },
    "meta": {
     "id": "COL_HALF",
     "name": "반하트",
     "status": "시각 검토용",
-    "notes": "기존 컬렉션 12종 · v0.6 파츠 조합"
-   },
-   "arms": {
-    "right": {
-     "id": "A03",
-     "params": {}
-    }
-   },
-   "wrists": {
-    "right": {
-     "id": "W01",
-     "params": {
-      "faceCamera": 1
-     }
-    }
-   },
-   "fingers": {
-    "right": {
-     "id": "H09",
-     "params": {}
-    }
+    "notes": "기존 컬렉션 12종 · v0.6 파츠 조합 · v0.6.4 정교화(2026-11-18)",
+    "remaining": "정면을 향한 손바닥에서는 반하트 곡선이 옆에서만 보여 A05(볼 옆)+W05로 바꿈 → C자 윤곽이 카메라에 보임. 공통: B02 한쪽 다리에 체중(3cm)·고개 갸웃·밝은 표정으로 차렷 자세의 경직 완화"
    }
   },
   "COL_HEART": {
    "schema": "micut-pose-combo/0.6",
    "base": {
-    "id": "B01",
-    "params": {}
+    "id": "B02",
+    "params": {
+     "supportSide": -1,
+     "shift": 0.03
+    }
+   },
+   "head": {
+    "N02": 8
+   },
+   "expression": {
+    "id": "E11"
+   },
+   "coop": {
+    "id": "C01",
+    "params": {
+     "height": 0.04,
+     "fwd": 0.04
+    }
    },
    "gaze": {
     "target": "camera"
-   },
-   "expression": {
-    "id": "E01"
    },
    "meta": {
     "id": "COL_HEART",
     "name": "완전 하트",
     "status": "시각 검토용",
-    "notes": "기존 컬렉션 12종 · v0.6 파츠 조합"
-   },
-   "coop": {
-    "id": "C01",
-    "params": {}
+    "notes": "기존 컬렉션 12종 · v0.6 파츠 조합 · v0.6.4 정교화(2026-11-18)",
+    "remaining": "하트 높이 +4cm·앞 +4cm, 고개 갸웃. 공통: B02 한쪽 다리에 체중(3cm)·고개 갸웃·밝은 표정으로 차렷 자세의 경직 완화"
    }
   },
   "COL_WAVE": {
    "schema": "micut-pose-combo/0.6",
    "base": {
-    "id": "B01",
-    "params": {}
+    "id": "B02",
+    "params": {
+     "supportSide": 1,
+     "shift": 0.03
+    }
    },
-   "gaze": {
-    "target": "camera"
+   "head": {
+    "N02": -6
+   },
+   "torso": {
+    "T07": 4
    },
    "expression": {
-    "id": "E01"
-   },
-   "meta": {
-    "id": "COL_WAVE",
-    "name": "손 인사",
-    "status": "시각 검토용",
-    "notes": "기존 컬렉션 12종 · v0.6 파츠 조합"
+    "id": "E11"
    },
    "arms": {
     "right": {
      "id": "A03",
      "params": {
       "up": 0.03,
-      "side": 0.04
+      "side": 0.06,
+      "elbow": -30
      }
     }
    },
    "wrists": {
+    "right": {
+     "id": "W01",
+     "params": {
+      "faceCamera": 1,
+      "dev": -12
+     }
+    }
+   },
+   "fingers": {
+    "right": {
+     "id": "H02"
+    }
+   },
+   "gaze": {
+    "target": "camera"
+   },
+   "meta": {
+    "id": "COL_WAVE",
+    "name": "손 인사",
+    "status": "시각 검토용",
+    "notes": "기존 컬렉션 12종 · v0.6 파츠 조합 · v0.6.4 정교화(2026-11-18)",
+    "remaining": "편 손(H02)으로 바꾸고 손을 바깥으로, 손목 좌우 기울임 -12°, 몸통 옆 기울임. 공통: B02 한쪽 다리에 체중(3cm)·고개 갸웃·밝은 표정으로 차렷 자세의 경직 완화"
+   }
+  },
+  "COL_MIKU": {
+   "schema": "micut-pose-combo/0.6",
+   "base": {
+    "id": "B02",
+    "params": {
+     "supportSide": 1,
+     "shift": 0.02
+    }
+   },
+   "head": {
+    "N02": 6
+   },
+   "expression": {
+    "id": "E11"
+   },
+   "arms": {
+    "left": {
+     "id": "A09",
+     "params": {
+      "side": 0.1,
+      "fwd": 0.06,
+      "elbow": 30
+     }
+    },
+    "right": {
+     "id": "A09",
+     "params": {
+      "side": 0.1,
+      "fwd": 0.06,
+      "elbow": 30
+     }
+    }
+   },
+   "wrists": {
+    "left": {
+     "id": "W01",
+     "params": {
+      "faceCamera": 1
+     }
+    },
     "right": {
      "id": "W01",
      "params": {
@@ -7258,87 +8446,46 @@
     }
    },
    "fingers": {
+    "left": {
+     "id": "H03"
+    },
     "right": {
-     "id": "H03",
-     "params": {}
+     "id": "H03"
     }
-   }
-  },
-  "COL_MIKU": {
-   "schema": "micut-pose-combo/0.6",
-   "base": {
-    "id": "B01",
-    "params": {}
    },
    "gaze": {
     "target": "camera"
-   },
-   "expression": {
-    "id": "E01"
    },
    "meta": {
     "id": "COL_MIKU",
     "name": "미쿠 양팔",
     "status": "시각 검토용",
-    "notes": "기존 컬렉션 12종 · v0.6 파츠 조합"
-   },
-   "arms": {
-    "left": {
-     "id": "A11",
-     "params": {
-      "up": 0.15
-     }
-    },
-    "right": {
-     "id": "A11",
-     "params": {
-      "up": 0.15
-     }
-    }
-   },
-   "wrists": {
-    "left": {
-     "id": "W01",
-     "params": {}
-    },
-    "right": {
-     "id": "W01",
-     "params": {}
-    }
-   },
-   "fingers": {
-    "left": {
-     "id": "H03",
-     "params": {}
-    },
-    "right": {
-     "id": "H03",
-     "params": {}
-    }
+    "notes": "기존 컬렉션 12종 · v0.6 파츠 조합 · v0.6.4 정교화(2026-11-18)",
+    "remaining": "v0.5 정의 \"벌려 올리기\"에 맞춰 수평 T자 → 머리 위 V자로 벌려 올림(A09 바깥 10cm, 팔꿈치 바깥 30°). 공통: B02 한쪽 다리에 체중(3cm)·고개 갸웃·밝은 표정으로 차렷 자세의 경직 완화"
    }
   },
   "COL_KISS": {
    "schema": "micut-pose-combo/0.6",
    "base": {
-    "id": "B01",
-    "params": {}
+    "id": "B02",
+    "params": {
+     "supportSide": 1,
+     "shift": 0.03
+    }
    },
-   "gaze": {
-    "target": "camera"
+   "head": {
+    "N02": -8,
+    "N03": -4
    },
    "expression": {
     "id": "E04"
    },
-   "meta": {
-    "id": "COL_KISS",
-    "name": "뽀뽀",
-    "status": "시각 검토용",
-    "notes": "기존 컬렉션 12종 · v0.6 파츠 조합"
-   },
    "arms": {
     "right": {
      "id": "A06",
-     "params": {}
+     "params": {
+      "elbow": -30
+     }
     }
    },
    "wrists": {
@@ -7350,150 +8497,199 @@
    "fingers": {
     "right": {
      "id": "H02",
-     "params": {}
+     "params": {
+      "open": 0.7
+     }
     }
+   },
+   "gaze": {
+    "target": "camera"
+   },
+   "meta": {
+    "id": "COL_KISS",
+    "name": "뽀뽀",
+    "status": "시각 검토용",
+    "notes": "기존 컬렉션 12종 · v0.6 파츠 조합 · v0.6.4 정교화(2026-11-18)",
+    "remaining": "고개 갸웃·살짝 숙임, 손가락 70%만 펴기. 공통: B02 한쪽 다리에 체중(3cm)·고개 갸웃·밝은 표정으로 차렷 자세의 경직 완화"
    }
   },
   "COL_CHEEK": {
    "schema": "micut-pose-combo/0.6",
    "base": {
-    "id": "B01",
-    "params": {}
-   },
-   "gaze": {
-    "target": "camera"
+    "id": "B02",
+    "params": {
+     "supportSide": 1,
+     "shift": 0.03
+    }
    },
    "expression": {
-    "id": "E01"
-   },
-   "meta": {
-    "id": "COL_CHEEK",
-    "name": "볼콕",
-    "status": "시각 검토용",
-    "notes": "기존 컬렉션 12종 · v0.6 파츠 조합"
+    "id": "E11"
    },
    "coop": {
     "id": "C06",
     "params": {
      "side": -1
     }
+   },
+   "arms": {
+    "left": {
+     "id": "A01",
+     "params": {
+      "side": 0.02
+     }
+    }
+   },
+   "gaze": {
+    "target": "camera"
+   },
+   "meta": {
+    "id": "COL_CHEEK",
+    "name": "볼콕",
+    "status": "시각 검토용",
+    "notes": "기존 컬렉션 12종 · v0.6 파츠 조합 · v0.6.4 정교화(2026-11-18)",
+    "remaining": "체중 이동·밝은 표정, 반대 손을 몸에서 살짝 띄움. 공통: B02 한쪽 다리에 체중(3cm)·고개 갸웃·밝은 표정으로 차렷 자세의 경직 완화"
    }
   },
   "COL_FLOWER": {
    "schema": "micut-pose-combo/0.6",
    "base": {
-    "id": "B01",
-    "params": {}
+    "id": "B02",
+    "params": {
+     "supportSide": 1,
+     "shift": 0.02
+    }
+   },
+   "expression": {
+    "id": "E11"
+   },
+   "coop": {
+    "id": "C02",
+    "params": {
+     "open": 25,
+     "height": 0.03,
+     "tilt": 10
+    }
+   },
+   "torso": {
+    "T06": 6
+   },
+   "arms": {
+    "left": {
+     "id": "A07",
+     "params": {
+      "elbow": 60
+     }
+    },
+    "right": {
+     "id": "A07",
+     "params": {
+      "elbow": 60
+     }
+    }
    },
    "gaze": {
     "target": "camera"
-   },
-   "expression": {
-    "id": "E01"
    },
    "meta": {
     "id": "COL_FLOWER",
     "name": "꽃받침",
     "status": "시각 검토용",
-    "notes": "기존 컬렉션 12종 · v0.6 파츠 조합"
-   },
-   "coop": {
-    "id": "C02",
-    "params": {}
+    "notes": "기존 컬렉션 12종 · v0.6 파츠 조합 · v0.6.4 정교화(2026-11-18)",
+    "remaining": "팔꿈치를 바깥 60°로 벌려 팔토시가 턱 아래에서 겹치던 문제 해소, 손목 꺾임 25°·손 높이 +3cm. 공통: B02 한쪽 다리에 체중(3cm)·고개 갸웃·밝은 표정으로 차렷 자세의 경직 완화"
    }
   },
   "COL_GDG": {
    "schema": "micut-pose-combo/0.6",
    "base": {
-    "id": "B01",
-    "params": {}
+    "id": "B02",
+    "params": {
+     "supportSide": 1,
+     "shift": 0.03
+    }
+   },
+   "head": {
+    "N02": 6
+   },
+   "expression": {
+    "id": "E11"
+   },
+   "arms": {
+    "left": {
+     "id": "A06",
+     "params": {
+      "side": 0.04,
+      "fwd": 0.02
+     }
+    },
+    "right": {
+     "id": "A06",
+     "params": {
+      "side": 0.04,
+      "fwd": 0.02
+     }
+    }
+   },
+   "wrists": {
+    "left": {
+     "id": "W01",
+     "params": {
+      "roll": -70,
+      "faceCamera": 1
+     }
+    },
+    "right": {
+     "id": "W01",
+     "params": {
+      "roll": -70,
+      "faceCamera": 1
+     }
+    }
+   },
+   "fingers": {
+    "left": {
+     "id": "H05"
+    },
+    "right": {
+     "id": "H05"
+    }
    },
    "gaze": {
     "target": "camera"
-   },
-   "expression": {
-    "id": "E01"
    },
    "meta": {
     "id": "COL_GDG",
     "name": "GDG 포즈",
     "status": "시각 검토용",
-    "notes": "기존 컬렉션 12종 · v0.6 파츠 조합"
-   },
-   "arms": {
-    "left": {
-     "id": "A06",
-     "params": {
-      "side": 0.04,
-      "fwd": 0.02
-     }
-    },
-    "right": {
-     "id": "A06",
-     "params": {
-      "side": 0.04,
-      "fwd": 0.02
-     }
-    }
-   },
-   "wrists": {
-    "left": {
-     "id": "W01",
-     "params": {
-      "roll": -70,
-      "faceCamera": 1
-     }
-    },
-    "right": {
-     "id": "W01",
-     "params": {
-      "roll": -70,
-      "faceCamera": 1
-     }
-    }
-   },
-   "fingers": {
-    "left": {
-     "id": "H05",
-     "params": {}
-    },
-    "right": {
-     "id": "H05",
-     "params": {}
-    }
+    "notes": "기존 컬렉션 12종 · v0.6 파츠 조합 · v0.6.4 정교화(2026-11-18)",
+    "remaining": "기존 A06+손목 회전 구성 유지(C09 세트는 팔이 날개처럼 벌어져 미사용), 체중 이동·고개 갸웃. 공통: B02 한쪽 다리에 체중(3cm)·고개 갸웃·밝은 표정으로 차렷 자세의 경직 완화"
    }
   },
   "COL_ALIEN": {
    "schema": "micut-pose-combo/0.6",
    "base": {
-    "id": "B01",
-    "params": {}
+    "id": "B02",
+    "params": {
+     "supportSide": 1,
+     "shift": 0.03
+    }
    },
-   "gaze": {
-    "target": "camera"
+   "head": {
+    "N02": 8
    },
    "expression": {
-    "id": "E01"
-   },
-   "meta": {
-    "id": "COL_ALIEN",
-    "name": "손가락으로 외계인 따라하기",
-    "status": "시각 검토용",
-    "notes": "기존 컬렉션 12종 · v0.6 파츠 조합"
+    "id": "E10"
    },
    "arms": {
     "left": {
-     "id": "A04",
+     "id": "A09",
      "params": {
-      "side": 0.06,
-      "up": 0.03
+      "up": -0.08
      }
     },
     "right": {
-     "id": "A04",
+     "id": "A09",
      "params": {
-      "side": 0.06,
-      "up": 0.03
+      "up": -0.08
      }
     }
    },
@@ -7513,40 +8709,134 @@
    },
    "fingers": {
     "left": {
-     "id": "H06",
-     "params": {}
+     "id": "H06"
     },
     "right": {
-     "id": "H06",
-     "params": {}
+     "id": "H06"
     }
+   },
+   "gaze": {
+    "target": "camera"
+   },
+   "meta": {
+    "id": "COL_ALIEN",
+    "name": "손가락으로 외계인 따라하기",
+    "status": "시각 검토용",
+    "notes": "기존 컬렉션 12종 · v0.6 파츠 조합 · v0.6.4 정교화(2026-11-18)",
+    "remaining": "v0.6.4: 검지가 머리를 관통하던 A04(이마 앞) → A09(머리 위, 아래 8cm)로 바꿔 검지가 머리 위 더듬이처럼 섬. 고개 갸웃 8°"
    }
   },
   "COL_LEEK": {
    "schema": "micut-pose-combo/0.6",
    "base": {
-    "id": "B01",
-    "params": {}
+    "id": "B02",
+    "params": {
+     "supportSide": 1,
+     "shift": 0.02
+    }
+   },
+   "expression": {
+    "id": "E06"
+   },
+   "coop": {
+    "id": "C08",
+    "params": {
+     "side": -1,
+     "tilt": 25,
+     "hold": 0.3
+    }
+   },
+   "arms": {
+    "right": {
+     "id": "A11",
+     "params": {
+      "fwd": 0.15,
+      "up": 0.08,
+      "reach": -0.1
+     }
+    },
+    "left": {
+     "id": "A01",
+     "params": {
+      "side": 0.03
+     }
+    }
    },
    "gaze": {
     "target": "camera"
-   },
-   "expression": {
-    "id": "E01"
    },
    "meta": {
     "id": "COL_LEEK",
     "name": "대파 들기 · 시크릿",
     "status": "시각 검토용",
-    "notes": "기존 컬렉션 12종 · v0.6 파츠 조합"
+    "notes": "기존 컬렉션 12종 · v0.6 파츠 조합 · v0.6.4 정교화(2026-11-18)",
+    "remaining": "C08 팔 자유화 + 오른팔 A11(옆으로 벌려 앞 15cm·위 8cm), 대파 세로·아래 30% 지점 잡기, 놀란 표정(E06) — 사용자 제공 레퍼런스 기준. 공통: B02 한쪽 다리에 체중(3cm)·고개 갸웃·밝은 표정으로 차렷 자세의 경직 완화"
+   }
+  },
+  "EX01": {
+   "schema": "micut-pose-combo/0.6",
+   "base": {
+    "id": "B04",
+    "params": {
+     "supportSide": 1,
+     "balance": 0.05
+    }
    },
    "coop": {
-    "id": "C08",
+    "id": "C10",
     "params": {
-     "side": -1
+     "gap": 0.04
     }
+   },
+   "head": {
+    "N02": -18,
+    "N03": 6
+   },
+   "torso": {
+    "T06": 12,
+    "T07": -5
+   },
+   "gaze": {
+    "target": "camera"
+   },
+   "expression": {
+    "id": "E03"
+   },
+   "legs": {
+    "left": {
+     "id": "L01",
+     "params": {}
+    },
+    "right": {
+     "id": "L06",
+     "params": {
+      "thigh": 0.1,
+      "knee": 0.9,
+      "heelLift": 0.18
+     }
+    }
+   },
+   "camera": {
+    "view": "high",
+    "note": "레퍼런스는 위에서 내려다본 구도. 카메라는 관절과 별개"
+   },
+   "reference": {
+    "title": "뒷짐 한 발 들기 (사용자 제공 레퍼런스, 2026-11-18)",
+    "figmaNode": null,
+    "images": [
+     "EX01_figure_a.png"
+    ],
+    "memo": "양손 등 뒤로 모으기, 한쪽 다리로 서고 반대 다리 뒤로 접어 들기, 고개 갸웃, 눈 감은 편안한 표정, 위에서 내려다보는 구도",
+    "imageVsMemo": null
+   },
+   "meta": {
+    "id": "EX01",
+    "name": "뒷짐 한 발 들기",
+    "status": "시각 검토용",
+    "notes": "v0.6.5 추가 조합(사용자 레퍼런스). 기존·신규 파츠만 조합: B04+L06+C10+N02/N03+T06/T07+E03",
+    "remaining": "캐릭터 오른다리를 뒤로 접어 듦(L06 허벅지 뒤 10cm·무릎 0.9·발 18cm 올림), 왼발 지지(B04). 양손 뒷짐(C10, 손목 가동 한계로 자동 보정). 고개 오른쪽 갸웃 18°·숙임 6°, 몸 앞 숙임 12°·오른쪽 기울임 5°. 레퍼런스의 작은 미소는 E03(눈 감기)로 근사"
    }
   }
  },
- "_source": "노션 '01-preset-library-import'·'02-pose-combinations-import' 스냅샷(2026-11-15)에서 옮김. 원본 파일을 받으면 교체"
+ "_source": "micut-presets v0.6.5에서 생성: library/library.json + combos/*.json(combos/index.json 순서). Pose repo data/presets_v060.json과 같은 구조(라이브러리 키 + combos). 직접 고치지 말고 원본 파일을 고친 뒤 다시 생성"
 }

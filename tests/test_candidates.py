@@ -240,6 +240,7 @@ assert len(set(map(tuple, looks.values()))) == len(looks), f"태그가 다르면
 assert looks[("sea", "sky", "outdoor")][0][0] == "compose:open_arms" and looks[("stage",)][0][0] == "compose:point_camera"
 seated, _ = composed(["seat", "indoor"], seats=[2])
 assert seated[0]["combo"]["base"]["id"] == "B05" and seated[0]["requires"]["seat_ids"] == [2]
+assert seated[0]["combo"]["legs"] == {"left": {"id": "L08", "params": {}}, "right": {"id": "L08", "params": {}}}, "의자 앉기는 의자용 다리(L08)"
 assert seated[0]["combo"]["meta"]["id"] not in [c["combo"]["meta"]["id"] for c in seated[1:]], "앉기로 쓴 손짓을 서기에서 다시 쓰지 않음"
 assert not [c for c in C.generate(fake_user({"left": "A03"}), FLOOR)["candidates"] if c["source"] == "scene"], "사람이 있으면 부품 조합 안 함"
 print("8) 단독샷 부품 조합: 태그별 차이·같은 입력 같은 결과·범위·좌석 통과", looks[("sea", "sky", "outdoor")][:2])
