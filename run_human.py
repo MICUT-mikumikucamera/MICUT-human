@@ -7,9 +7,9 @@
                              끝에서 새 조합을 IK용 포즈 파일로 구움(poses_runtime/, 환경변수 MICUT_PRESETS·MICUT_VRM, bake() 참고)
   --stage all(기본)        : 두 단계를 한 번에(추천 인물 자동 선택)
 사용:
-  .venv\Scripts\python run_human.py --stage people --photo 사진.jpg --out <결과 폴더> [--geo <기하 결과 폴더>] [--job-id ID]
-  .venv\Scripts\python run_human.py --stage candidates --out <결과 폴더> (--person p0 | --solo) [--geo <기하 결과 폴더>] [--job-id ID]
-  .venv\Scripts\python run_human.py --photo 사진.jpg --out <결과 폴더> [--geo …] [--job-id ID]
+  .venv\\Scripts\\python run_human.py --stage people --photo 사진.jpg --out <결과 폴더> [--geo <기하 결과 폴더>] [--job-id ID]
+  .venv\\Scripts\\python run_human.py --stage candidates --out <결과 폴더> (--person p0 | --solo) [--geo <기하 결과 폴더>] [--job-id ID]
+  .venv\\Scripts\\python run_human.py --photo 사진.jpg --out <결과 폴더> [--geo …] [--job-id ID]
   옵션: --mirror(좌우 반전) --tags sea(장면 태그 수동)
 종료 코드:
   0 = 성공. people: 사람이 없어도 0(people.json의 status가 "no_person"). candidates·all: 후보 1개 이상

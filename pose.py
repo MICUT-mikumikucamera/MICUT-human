@@ -275,7 +275,9 @@ def hands_and_face(full, s, uv, vis):
                     fingers = finger_states(r.hand_world_landmarks[k])
                     g = r.gestures[k][0]
                     gesture = hand_rule(fingers)
-                    if gesture == "Open_Palm" and uv[w, 1] > uv[el, 1]:  # 내려뜨린 손도 손가락은 펴져 있음 (V1 실측) → 손목이 팔꿈치 위일 때만
+                    # 내려뜨린 손(손목이 팔꿈치보다 아래)은 손동작으로 보지 않음: 늘어뜨린 손은 손가락이 펴져 손바닥(V1 실측)으로,
+                    # 살짝 말리면 주먹으로, 물건을 쥐면 브이로 나옴(조절용 오판 3건 모두 손목이 15~25cm 아래, 맞게 나온 20건은 모두 위)
+                    if gesture and uv[w, 1] > uv[el, 1]:
                         gesture = None
                     hand.update(detected=True, fingers=fingers, gesture=gesture,
                                 mp_gesture=None if g.category_name == "None" else g.category_name,

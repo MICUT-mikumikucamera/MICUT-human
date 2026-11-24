@@ -81,3 +81,15 @@ if all(Path(f"photos/{n}.jpg").exists() for n in CROWD):
     print("통과: 나란히 선 3명, 붙어 선 2명, 1명 사진에서 추가 오탐 없음")
 else:
     print("건너뜀: 여러 명 공개 사진 없음 (tools/fetch_photos.py)")
+
+# 내려뜨린 손(손목이 팔꿈치 아래)은 손동작 없음: 휴대폰 든 손·늘어뜨린 손이 브이·주먹으로 나왔음. 들어 올린 주먹은 그대로
+HANDS = {"pub_BCt-fJ9Q8fM": ("right", None), "pub_qU5JIJXKAZo": ("right", None), "pub_b8zVopl_WDA": ("left", "Closed_Fist")}
+if all(Path(f"photos/{n}.jpg").exists() for n in HANDS):
+    import pose
+    for n, (side, want) in HANDS.items():
+        listing, d = pose.process(f"photos/{n}.jpg", out_dir=Path("out") / "_test_hands")
+        got = json.loads((d / "people" / f"{listing['recommended_person_id']}.json").read_text(encoding="utf-8"))["hands"][side]["gesture"]
+        assert got == want, f"{n} {side}: {got} (기대 {want})"
+    print("통과: 내려뜨린 손은 손동작 없음, 들어 올린 주먹은 주먹")
+else:
+    print("건너뜀: 손동작 공개 사진 없음 (tools/fetch_photos.py)")

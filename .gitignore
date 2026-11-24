@@ -7,3 +7,7 @@ photos/
 out/
 CLAUDE.md
 Implementation.md
+# 내 사진 라벨(로컬 전용)
+data/labels.private.csv
+# 미쿠 모델(프리셋 담당에게 받음, 재배포 금지)
+*.vrm

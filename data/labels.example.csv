@@ -2,6 +2,8 @@
 # photo = photos/ 안 파일 이름, split = tune(조절용) / test(시험용), people = 사진 속 사람 수
 # left/right = 사람 본인 기준 손동작: Victory / Open_Palm / Closed_Fist / none(해당 없음) / 빈 칸(모름)
 # heart = 양손 하트 1/0, face = happy / surprised / angry / sad / neutral / 빈 칸(모름)
-photo,split,people,left,right,heart,face,note
+# person_x = 여러 명일 때 채점할 사람의 화면 가로 위치(0 왼쪽 ~ 1 오른쪽). 비우면 추천 인물. 사람마다 한 줄씩 가능
+# tags = 사진에 맞는 장면 태그를 ;로(indoor/outdoor/night/sea/sky/stage 중). 비우면 채점 안 함
+photo,split,people,person_x,left,right,heart,face,tags,note
 pub_oTweoxMKdkA.jpg,tune,1,Victory,Victory,0,happy,Unsplash Brooke Cagle. 오른손 브이는 화면 끝에 걸림
 mp_pose.jpg,tune,1,,,0,,MediaPipe 샘플. 양팔 옆으로 벌림
