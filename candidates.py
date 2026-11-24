@@ -145,6 +145,11 @@ def fit_arm(P, side, gesture=None, elbow_ok=True):
         if a["anchor"] == "shoulder":
             # reach = 목표를 (1+reach)배. 어깨 기준 프리셋의 저장 조합에서만 확인된 식이라 그때만 사용.
             # 방향을 범위 안에서 맞춘 뒤 남은 길이 차이를 reach로 → 방향이 범위에 걸려도 팔이 펴진 정도는 관측과 같게
+            # 곧게 편 팔은 길이를 기본 자세보다 줄이지 않음: MediaPipe 팔 길이는 흔들려서(0.26~0.56m) 짧게 재면 reach가
+            # 음수가 되고, 엔진은 손 위치를 지키려 팔꿈치를 굽혀 내린 팔이 허리 손처럼 보였음(조절용 XiV0, 실제 미쿠 렌더로 확인)
+            if bend < ELBOW_MIN_BEND:
+                t = t / np.linalg.norm(t) * max(np.linalg.norm(t), np.linalg.norm(o))
+                p = np.clip(t - o, lo, hi)
             for _ in range(3):
                 r = float(np.clip(np.linalg.norm(t) / np.linalg.norm(o + p) - 1, *rng["reach"]))
                 p = np.clip(t / (1 + r) - o, lo, hi)
